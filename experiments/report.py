@@ -34,7 +34,8 @@ SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
 RAMP = ["#86b6ef", "#5598e7", "#3987e5", "#2a78d6", "#256abf", "#1c5cab", "#184f95", "#104281", "#0d366b"]
 BLUE, ORANGE, AQUA, RED = "#2a78d6", "#eb6834", "#1baf7a", "#e34948"
 OBSTACLE = "#9a9890"
-VIOLET = "#6250d6"  # comparison runs (e.g. another model size)
+VIOLET = "#6250d6"  # first comparison run (e.g. another model size)
+COMPARE_COLORS = [VIOLET, "#008300", "#c98500", "#d55181"]  # violet, green, dark yellow, magenta: one per compared run
 EXTRA_DISTANCES_M = (0.10, 0.15)  # looser secondary success thresholds, shown next to the primary --success-distance
 THRESHOLD_COLORS = [RAMP[8], RAMP[4], RAMP[1]]  # primary (dark) -> loosest (light)
 COMPARE_KEYS = ("task", "scene", "seed", "trials", "planning_steps", "horizon", "cem_iterations",
@@ -211,7 +212,7 @@ def setting_text(run):
 
 # ---------------------------------------------------------------- ladder plots
 
-def plot_time(plt, runs, rows, out, cmp_rows=()):
+def plot_time(plt, runs, rows, out, cmp_runs=(), cmp_rows=()):
     fig, ax = plt.subplots(figsize=(6.4, 4.2))
     xs = [r["samples"] for r in rows]
     for run in runs:
@@ -225,8 +226,8 @@ def plot_time(plt, runs, rows, out, cmp_rows=()):
         # Reference: time exactly proportional to N, anchored at the largest N.
         ref = rows[-1]["planning_s_per_decision"]
         ax.plot(xs, [ref * x / xs[-1] for x in xs], "--", color=INK2, linewidth=1, label="∝ N (reference)")
-    for r in cmp_rows:
-        ax.scatter(r["samples"], r["planning_s_per_decision"], marker="D", s=46, color=VIOLET, zorder=4,
+    for run, r in zip(cmp_runs, cmp_rows):
+        ax.scatter(r["samples"], r["planning_s_per_decision"], marker="D", s=46, color=run["color"], zorder=4,
                    label=f"{r['label']} planning")
     log2_axis(ax, sorted({*xs, *(r["samples"] for r in cmp_rows)}))
     ax.set_yscale("log")
@@ -256,21 +257,23 @@ def success_panels(plt, runs, rows, xkey, xlabel, title, path, log_x, cmp_runs=(
                 continue  # same count as the next stricter threshold: one label is enough
             a1.annotate(f"{r[k]}/{r['episodes']}", (x, r[rate]), textcoords="offset points",
                         xytext=(0, 7 if i == 0 else -12), ha="center", fontsize=8, color=INK2)
-    for r in cmp_rows:
+    for run, r in zip(cmp_runs, cmp_rows):
         x = r[xkey]
         for i, (cm, k, rate, _, _) in enumerate(series):
-            a1.scatter(x, r[rate], marker="D", s=48, facecolor=THRESHOLD_COLORS[i], edgecolor=VIOLET,
+            a1.scatter(x, r[rate], marker="D", s=48, facecolor=THRESHOLD_COLORS[i], edgecolor=run["color"],
                        linewidths=1.8, zorder=8)
             if i and r[k] == r[series[i - 1][1]]:
                 continue
             a1.annotate(f"{r[k]}/{r['episodes']}", (x, r[rate]), textcoords="offset points", xytext=(8, -3),
-                        ha="left", fontsize=8, color=VIOLET)
+                        ha="left", fontsize=8, color=run["color"])
     handles, labels = a1.get_legend_handles_labels()
     handles, labels = handles[::-1], labels[::-1]
-    for r in cmp_rows:
-        handles.append(Line2D([], [], marker="D", linestyle="none", markerfacecolor="white", markeredgecolor=VIOLET,
-                              markeredgewidth=1.8, markersize=7))
-        labels.append(f"{r['label']} (fill = threshold)")
+    for run, r in zip(cmp_runs, cmp_rows):
+        handles.append(Line2D([], [], marker="D", linestyle="none", markerfacecolor="white",
+                              markeredgecolor=run["color"], markeredgewidth=1.8, markersize=7))
+        labels.append(r["label"])
+    if cmp_rows:
+        labels[len(series)] += " (◆ fill = threshold)"
     a1.legend(handles, labels, loc="upper left")
     a1.set_ylim(-0.03, 1.08)
     a1.set_ylabel("success rate")
@@ -292,11 +295,11 @@ def success_panels(plt, runs, rows, xkey, xlabel, title, path, log_x, cmp_runs=(
     for run, r in zip(cmp_runs, cmp_rows):
         x = r[xkey]
         a2.scatter([x] * len(run["episodes"]), [100 * e["final_distance_m"] for e in run["episodes"]], s=16,
-                   color=VIOLET, alpha=0.6, linewidths=0, zorder=5)
-        a2.scatter(x, 100 * r["final_distance_median_m"], marker="D", s=48, color=VIOLET, zorder=6,
-                   label=f"{r['label']} median")
-        a2.scatter(x, 100 * r["final_distance_mean_m"], marker="s", s=44, facecolor="white", edgecolor=VIOLET,
-                   linewidths=1.8, zorder=6, label=f"{r['label']} mean")
+                   color=run["color"], alpha=0.6, linewidths=0, zorder=5)
+        a2.scatter(x, 100 * r["final_distance_median_m"], marker="D", s=48, color=run["color"], zorder=6,
+                   label=f"{r['label']}: ◆ median, □ mean")
+        a2.scatter(x, 100 * r["final_distance_mean_m"], marker="s", s=44, facecolor="white", edgecolor=run["color"],
+                   linewidths=1.8, zorder=6)
     for i, (cm, *_) in enumerate(series):
         a2.axhline(cm, color=THRESHOLD_COLORS[i], linestyle=":", linewidth=1.2, label=f"{cm:.0f} cm")
     a2.set_ylim(bottom=0)
@@ -326,7 +329,7 @@ def plot_distance_steps(plt, runs, out, cmp_runs=()):
         x = np.arange(0, L + 1)
         y = np.concatenate([[np.mean(start) if start else np.nan], arr.mean(0)])
         if run.get("compare"):
-            ax.plot(x, y, "--", color=VIOLET, label=run["label"])
+            ax.plot(x, y, "--", color=run["color"], label=run["label"])
         else:
             ax.plot(x, y, "-", color=cols[run["config"]["samples"]], label=f"N = {run['config']['samples']}")
     for d, style in zip(thresholds_m(runs[0]["config"].get("success_distance", 0.05)), ["--", ":", (0, (1, 4))]):
@@ -432,7 +435,7 @@ def plot_trajectory_grid(plt, runs, out):
                 side.set_color(GRID)
             if i == 0:
                 ax.set_title(run["label"] if run.get("compare") else f"N = {run['config']['samples']}",
-                             fontsize=9.5, loc="center", color=VIOLET if run.get("compare") else INK)
+                             fontsize=9.5, loc="center", color=run["color"] if run.get("compare") else INK)
             if j == 0:
                 ax.set_ylabel(f"episode {s}", fontsize=9)
             e = by_seed.get(s)
@@ -440,7 +443,8 @@ def plot_trajectory_grid(plt, runs, out):
             if g is None:
                 ax.text(0.5, 0.5, "missing", transform=ax.transAxes, ha="center", color=INK2)
                 continue
-            draw_topdown(ax, g, color=VIOLET if run.get("compare") else cols[run["config"]["samples"]], compact=True)
+            draw_topdown(ax, g, color=run["color"] if run.get("compare") else cols[run["config"]["samples"]],
+                         compact=True)
             mark = "✓" if e["success"] else "✗"
             ax.text(0.03, 0.03, f"{mark} {100 * e['final_distance_m']:.1f} cm", transform=ax.transAxes, fontsize=8,
                     color=AQUA if e["success"] else RED, fontweight="bold")
@@ -723,6 +727,7 @@ def report(root, videos=True, force=False, quiet=False, compare=None):
                 r["compare"] = True
                 r["name"] = f"{r['config']['model_size']}_{r['name']}"
                 r["label"] = f"{r['config']['model_size'].upper()}, N = {r['config']['samples']}"
+                r["color"] = COMPARE_COLORS[len(cmp_runs) % len(COMPARE_COLORS)]
                 cmp_runs.append(r)
     plt = plt_setup()
     rows = [run_row(r) for r in runs]
@@ -736,7 +741,7 @@ def report(root, videos=True, force=False, quiet=False, compare=None):
                                      for e in episodes])
     figures = []
     if len(rows) > 1:
-        plot_time(plt, runs, rows, out, cmp_rows)
+        plot_time(plt, runs, rows, out, cmp_runs, cmp_rows)
         success_panels(plt, runs, rows, "samples", "candidate action sequences per CEM iteration (N)",
                        "Does more candidates raise success?", out / "success_vs_samples.png", log_x=True,
                        cmp_runs=cmp_runs, cmp_rows=cmp_rows)

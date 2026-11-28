@@ -137,6 +137,21 @@ class ExperimentsTest(unittest.TestCase):
         m = module_metrics(r.calls)
         self.assertEqual((m["timed_calls"], m["flops"]), (2, 2400))
 
+    def test_attention_flops_allow_grouped_query_heads(self):
+        import torch
+        from torch.utils.flop_counter import sdpa_flop_count
+        from experiments.instrument import Recorder, sdpa_flops
+        q, kv = (2, 8, 5, 16), (2, 8, 7, 16)
+        self.assertEqual(sdpa_flops(q, kv, kv), sdpa_flop_count(q, kv, kv))  # same as torch for equal heads
+        self.assertEqual(sdpa_flops(q, (2, 2, 7, 16), (2, 2, 7, 16)), sdpa_flop_count(q, kv, kv))  # GQA: 4 groups
+        if torch.cuda.is_available():  # the fused kernels the predictor uses; torch's own formula asserts here
+            dev = torch.device("cuda")
+            attn = lambda x, k: torch.nn.functional.scaled_dot_product_attention(x, k, k, enable_gqa=True)
+            k = torch.randn(1, 2, 64, 64, device=dev, dtype=torch.bfloat16)
+            r = Recorder()
+            r.wrap(attn, "predictor")(torch.randn(1, 8, 64, 64, device=dev, dtype=torch.bfloat16), k)
+            self.assertEqual(r.calls[0]["flops"], sdpa_flops((1, 8, 64, 64), (1, 2, 64, 64), (1, 2, 64, 64)))
+
     def test_missing_success_is_not_failure(self):
         with tempfile.TemporaryDirectory() as td:
             trial = Path(td) / "trial_00000"

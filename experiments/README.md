@@ -93,7 +93,7 @@ Every run contains `summary.json`, `trials.csv`, and `trial_<seed>/` directories
 `--flops once` (default) counts the first forward of each input shape and reuses that count for later forwards of
 the same shape; those few counted forwards are flagged (`flops_counted`) and left out of the latency statistics,
 because FlopCounterMode intercepts every op in Python (it roughly doubled predictor call time when applied to every
-call). `--flops all` counts every forward (slow); `--flops off` disables counting. Raw timing includes cold first calls; no hidden warmup is discarded. Both profiler mode and raw per-call records are saved so comparisons can use the same conditions. Single-GPU execution and synchronized measurement intentionally prioritize interpretable measurements over maximum asynchronous throughput.
+call). `--flops all` counts every forward (slow); `--flops off` disables counting. Attention FLOPs use our own formula (`experiments/instrument.py`, `sdpa_flops`) because torch's built-in one rejects grouped-query attention (fewer key/value heads than query heads), which the 1B and larger predictors use. Raw timing includes cold first calls; no hidden warmup is discarded. Both profiler mode and raw per-call records are saved so comparisons can use the same conditions. Single-GPU execution and synchronized measurement intentionally prioritize interpretable measurements over maximum asynchronous throughput.
 
 ## Previous experiment state
 

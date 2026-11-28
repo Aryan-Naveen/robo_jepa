@@ -17,6 +17,22 @@ from torch.utils.flop_counter import FlopCounterMode
 
 from .runner import ROOT, write_json
 
+aten = torch.ops.aten
+
+
+def sdpa_flops(query_shape, key_shape, value_shape, *args, out_shape=None, **kwargs):
+    """Attention FLOPs that also allow grouped-query attention (fewer key/value heads than query heads, as in the
+    1B/2B predictors). torch's built-in formula asserts equal head counts. Every query head still attends over s_k
+    keys, so the cost is the same as with h key/value heads: QK^T plus scores @ V."""
+    b, h, s_q, d_q = query_shape
+    s_k, d_v = key_shape[-2], value_shape[-1]
+    return 2 * b * h * s_q * s_k * d_q + 2 * b * h * s_q * s_k * d_v
+
+
+FLOP_FORMULAS = {op: sdpa_flops for op in (aten._scaled_dot_product_efficient_attention,
+                                            aten._scaled_dot_product_flash_attention,
+                                            aten._scaled_dot_product_cudnn_attention)}
+
 
 class Recorder:
     """Times every encoder/predictor forward. FLOPs: "off", "once" (count the first forward of each input shape and
@@ -43,7 +59,7 @@ class Recorder:
                 before = 0
             key = (module, tuple(tensor.shape), kwargs.get("cache_size"))
             count = self.flops_mode == "all" or (self.flops_mode == "once" and key not in self.flop_cache)
-            counter = FlopCounterMode(display=False) if count else None
+            counter = FlopCounterMode(display=False, custom_mapping=FLOP_FORMULAS) if count else None
             start = time.perf_counter()
             with counter if counter is not None else nullcontext():
                 output = function(*args, **kwargs)

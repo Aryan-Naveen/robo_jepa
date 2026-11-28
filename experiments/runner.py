@@ -304,7 +304,7 @@ def refresh_report(root):
         from .report import report
         report(root, quiet=True)
         print(f"report updated: {root / 'report' / 'README.md'}", flush=True)
-    except Exception as exc:  # noqa: BLE001
+    except (Exception, SystemExit) as exc:  # noqa: BLE001  (report() exits when no episode has finished yet)
         print(f"report refresh failed (run continues): {exc}", flush=True)
 
 
