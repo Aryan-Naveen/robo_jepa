@@ -13,6 +13,8 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+QUANT_MODES = ("none", "fp16", "w8a16", "w8a8", "w8a8_fused", "w8a8_fake", "w8a8_smooth")
+INT8_MODES = ("w8a16", "w8a8", "w8a8_fused", "w8a8_fake", "w8a8_smooth")
 STEPS = {"22m": "150k", "50m": "120k", "100m": "150k", "300m": "300k", "1b": "300k", "2b": "450k", "4b": "450k", "8b": "300k"}
 TASKS = ("reach", "object_reach", "obstacle_reach", "push")
 # Presets fill only the options left unset on the command line.
@@ -78,6 +80,16 @@ def parser():
     r.add_argument("--trial-timeout", type=positive, default=14400)
     r.add_argument("--flops", choices=("off", "once", "all"), default="once",
                    help="once: count each input shape's FLOPs once and reuse (default); all: count every forward (slow)")
+    r.add_argument("--quant", choices=QUANT_MODES, default="none",
+                   help="predictor variant (experiments/quant.py): none = stock fp; w8a8_fused = int8 weights and "
+                        "activations with a fused int8 GEMM (the fast one); w8a8_smooth = the same after SmoothQuant "
+                        "scaling (experiments/smoothquant.py). int8 modes turn FLOP counting off")
+    r.add_argument("--smooth-alpha", type=float, default=0.7, help="w8a8_smooth: migration strength (0-1)")
+    r.add_argument("--calib-stats", type=Path, default=None,
+                   help="w8a8_smooth: calibration stats (default experiments/calib/droid_<size>.pt)")
+    r.add_argument("--attn", choices=("sdpa", "sage"), default="sdpa",
+                   help="predictor attention: sdpa = stock; sage = 8-bit SageAttention (experiments/sage_attn.py; "
+                        "needs pip install --no-deps sageattention==1.0.6)")
     r.add_argument("--fast-planner", action=argparse.BooleanOptionalAction, default=True,
                    help="skip the planner's per-batch gc.collect() and GPU->CPU state copy (same numerics)")
     r.add_argument("--report", action=argparse.BooleanOptionalAction, default=True,
@@ -142,6 +154,23 @@ def resolve(a):
     c["checkpoint_step"] = a.checkpoint_step or STEPS[a.model_size]
     for k in ("models_dir", "output", "checkpoint_dir"):
         c[k] = str(c[k].expanduser().resolve()) if c[k] is not None else None
+    if c["quant"] in INT8_MODES and c["flops"] != "off":
+        # FlopCounterMode counts no FLOPs for the int8 GEMM and, once used, makes later torch.compile'd calls run
+        # uncompiled (4x slower), which would distort exactly the timing int8 is meant to improve. The multiply-adds
+        # are the same as for the fp model of the same size, so take FLOPs from that run.
+        print(f"--quant {c['quant']}: FLOP counting turned off (use the fp run's FLOPs)", flush=True)
+        c["flops"] = "off"
+    smooth_alpha, calib = c.pop("smooth_alpha"), c.pop("calib_stats")
+    if c["quant"] == "w8a8_smooth":  # only smooth runs record these, so older configs still --resume
+        calib = calib or ROOT / "experiments" / "calib" / f"droid_{a.model_size}.pt"
+        if not calib.exists():
+            raise ValueError(f"no calibration stats {calib}; available sizes: "
+                             f"{sorted(p.stem[6:] for p in (ROOT / 'experiments' / 'calib').glob('droid_*.pt'))}")
+        if not 0 <= smooth_alpha <= 1:
+            raise ValueError("--smooth-alpha must be in [0, 1]")
+        c["smooth_alpha"], c["calib_stats"] = smooth_alpha, str(calib.expanduser().resolve())
+    if c.pop("attn") == "sage":  # only sage runs record it, so older configs still --resume
+        c["attn"] = "sage"
     c["embodiment_id"] = 3
     c["schema_version"] = 2
     return c
@@ -243,7 +272,10 @@ def run_trial(c, seed):
                PYTHONNOUSERSITE="1", PYTHONUNBUFFERED="1", MUJOCO_GL="egl", PYOPENGL_PLATFORM="egl",
                CUDA_VISIBLE_DEVICES=c["gpu"], LOCAL_RANK="0", RANK="0", WORLD_SIZE="1", MASTER_ADDR="localhost",
                MASTER_PORT=str(c["master_port"]), EXPERIMENT_TRIAL=str(trial), EXPERIMENT_SEED=str(seed),
-               EXPERIMENT_FLOPS=c["flops"], EXPERIMENT_FAST_PLANNER=str(int(c["fast_planner"])))
+               EXPERIMENT_FLOPS=c["flops"], EXPERIMENT_FAST_PLANNER=str(int(c["fast_planner"])),
+               EXPERIMENT_QUANT=c.get("quant", "none"), EXPERIMENT_SMOOTH_ALPHA=str(c.get("smooth_alpha", "")),
+               EXPERIMENT_CALIB_STATS=c.get("calib_stats", ""),
+               EXPERIMENT_ATTN=c.get("attn", "sdpa"))
     # Fail before spawning if another experiment owns either port.
     for port in (c["port"], c["master_port"]):
         with socket.socket() as sock:
@@ -283,7 +315,9 @@ def prepare(c, resume):
     if out.exists() and any(out.iterdir()):
         if not resume or not (out / "config.json").exists():
             raise ValueError(f"{out} is not empty; use a new directory or --resume")
-        if json.loads((out / "config.json").read_text()) != c:
+        old = json.loads((out / "config.json").read_text())
+        old.setdefault("quant", "none")  # runs from before --quant existed used the stock model
+        if old != c:
             raise ValueError(f"--resume requires the identical experiment configuration ({out})")
     out.mkdir(parents=True, exist_ok=True)
     provenance = stage_checkpoint(c)

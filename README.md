@@ -110,6 +110,8 @@ A failed trial is recorded in `failure.json` and the run continues. Repeat the s
 | `--success-distance` | Reach tasks: success if the final distance to the goal is at most this (m) | `0.05` |
 | `--success-reference` | Reach tasks: measure distance to the goal-image pose (`goal_pose`) or the env's sampled target (`target`) | `goal_pose` |
 | `--no-fast-planner` | Keep the stock planner's per-batch `gc.collect()` and GPU->CPU state copy | fast planner on |
+| `--quant` | Predictor variant: `none` (stock), `fp16`, `w8a16`, `w8a8`, `w8a8_fused` (fast int8), `w8a8_smooth` (SmoothQuant + fast int8; `--smooth-alpha`, `--calib-stats`), `w8a8_fake`; see [quantized predictor](experiments/README.md#quantized-predictor-variants) | `none` |
+| `--attn` | Predictor attention: `sdpa` (stock) or `sage` (8-bit SageAttention, needs `pip install --no-deps sageattention==1.0.6`); see [8-bit attention](experiments/README.md#8-bit-attention---attn-sage) | `sdpa` |
 
 Additional flags control checkpoint selection, objects, obstacle distances, GPU, ports, timeouts, and CEM iteration counts. Inspect them with `python -m experiments run --help`.
 

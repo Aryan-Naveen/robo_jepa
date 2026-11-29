@@ -38,6 +38,8 @@ VIOLET = "#6250d6"  # first comparison run (e.g. another model size)
 COMPARE_COLORS = [VIOLET, "#008300", "#c98500", "#d55181"]  # violet, green, dark yellow, magenta: one per compared run
 EXTRA_DISTANCES_M = (0.10, 0.15)  # looser secondary success thresholds, shown next to the primary --success-distance
 THRESHOLD_COLORS = [RAMP[8], RAMP[4], RAMP[1]]  # primary (dark) -> loosest (light)
+QUANT_LABELS = {"none": "", "fp16": " fp16", "w8a16": " int8-w", "w8a8": " int8", "w8a8_fused": " int8",
+                "w8a8_fake": " int8-sim", "w8a8_smooth": " int8-smooth"}
 COMPARE_KEYS = ("task", "scene", "seed", "trials", "planning_steps", "horizon", "cem_iterations",
                 "later_cem_iterations", "batch_size", "elite_fraction", "min_elites", "success_distance",
                 "success_reference", "fast_planner")
@@ -143,7 +145,8 @@ def run_row(run):
     flops = [p["flops"] for p in calls if p["flops"] is not None]
     steps = sum(e["planning_steps_executed"] for e in eps)
     return {
-        "run": run["name"], "label": run.get("label", run["name"]), "model": c["model_size"],
+        "run": run["name"], "label": run.get("label", run["name"]), "model": model_label(c),
+        "quant": c.get("quant", "none"),
         "compare": run.get("compare", False), "samples": c["samples"], "batch_size": c["batch_size"],
         "batches": c["samples"] // c["batch_size"], "elites": c.get("elites"), "episodes": n,
         "failed": len(run["failed"]), "successes": k, "success_rate": k / n if n else math.nan,
@@ -203,9 +206,17 @@ def subtitle(fig, text):
     fig.text(0.01, 0.005, text, fontsize=8, color=INK2, ha="left", va="bottom")
 
 
+def model_label(c):
+    """e.g. '100M' or '100M int8' (quantized predictor variant)."""
+    return c["model_size"].upper() + QUANT_LABELS.get(c.get("quant", "none"), " " + c.get("quant", "")) + (" sage" if c.get("attn") == "sage" else "")
+
+
 def setting_text(run):
     c = run["config"]
-    return (f"{c['task']} · {c['model_size']} · {c['planning_steps']} steps · horizon {c['horizon']} · "
+    alpha = f", α {c['smooth_alpha']}" if "smooth_alpha" in c else ""
+    quant = "" if c.get("quant", "none") == "none" else f" ({c['quant']}{alpha})"
+    quant += " · sage attention" if c.get("attn") == "sage" else ""
+    return (f"{c['task']} · {c['model_size']}{quant} · {c['planning_steps']} steps · horizon {c['horizon']} · "
             f"CEM {c['cem_iterations']}+{c['later_cem_iterations']} iterations · batch {c['batch_size']} · "
             f"{'fast planner' if c.get('fast_planner', False) else 'stock planner'} · FLOPs {c.get('flops', 'all')}")
 
@@ -640,7 +651,7 @@ def compare_note(runs, cmp_runs):
     names = ", ".join(r["label"] for r in cmp_runs)
     if not diffs:
         return [f"Compared with {names} (◆ in the plots, last columns in the tables): same task, scene, seeds and "
-                "planner settings; only the model and N differ.", ""]
+                "planner settings; only the model (size or quantization) and N differ.", ""]
     text = "; ".join(f"`{k}` {base.get(k)} here vs {v}" for k, v in diffs.items())
     return [f"Compared with {names} (◆ in the plots). **Settings differ:** {text}.", ""]
 
@@ -649,7 +660,7 @@ def markdown(runs, rows, episodes, figures, root, cmp_runs=(), cmp_rows=()):
     c = runs[0]["config"]
     thr = 100 * c.get("success_distance", 0.05)
     series = success_series(rows[0])
-    head = f"# {c['task']} · {c['model_size']} · candidates ladder"
+    head = f"# {c['task']} · {model_label(c)} · " + ("candidates ladder" if len(runs) > 1 else f"N = {c['samples']}")
     if cmp_runs:
         head += " · vs " + ", ".join(r["label"] for r in cmp_runs)
     lines = [head, "", setting_text(runs[0]), "", *compare_note(runs, cmp_runs),
@@ -719,14 +730,15 @@ def report(root, videos=True, force=False, quiet=False, compare=None):
         compare = [Path(p).resolve() for p in compare]
         saved.write_text(json.dumps({"compare": [os.path.relpath(p, root) for p in compare]}, indent=2) + "\n")
     for r in runs:
-        r["label"] = f"{r['config']['model_size'].upper()}, N = {r['config']['samples']}"
+        r["label"] = f"{model_label(r['config'])}, N = {r['config']['samples']}"
     cmp_runs = []
     for d in compare:
         for r in load_runs(d):
             if r["episodes"]:
                 r["compare"] = True
-                r["name"] = f"{r['config']['model_size']}_{r['name']}"
-                r["label"] = f"{r['config']['model_size'].upper()}, N = {r['config']['samples']}"
+                quant = r["config"].get("quant", "none")
+                r["name"] = f"{r['config']['model_size']}{'' if quant == 'none' else '_' + quant}_{r['name']}"
+                r["label"] = f"{model_label(r['config'])}, N = {r['config']['samples']}"
                 r["color"] = COMPARE_COLORS[len(cmp_runs) % len(COMPARE_COLORS)]
                 cmp_runs.append(r)
     plt = plt_setup()
@@ -740,7 +752,7 @@ def report(root, videos=True, force=False, quiet=False, compare=None):
     write_csv(out / "episodes.csv", [{k: v for k, v in e.items() if not isinstance(v, (list, dict, Path))}
                                      for e in episodes])
     figures = []
-    if len(rows) > 1:
+    if len(rows) + len(cmp_rows) > 1:
         plot_time(plt, runs, rows, out, cmp_runs, cmp_rows)
         success_panels(plt, runs, rows, "samples", "candidate action sequences per CEM iteration (N)",
                        "Does more candidates raise success?", out / "success_vs_samples.png", log_x=True,

@@ -146,6 +146,12 @@ def main():
     torch.cuda.manual_seed_all(seed)
     torch.set_grad_enabled(False)
     recorder = Recorder(os.environ.get("EXPERIMENT_FLOPS", "once"))
+    quant = os.environ.get("EXPERIMENT_QUANT", "none")
+    attn = os.environ.get("EXPERIMENT_ATTN", "sdpa")
+    if attn == "sage":
+        from . import sage_attn
+        sage_attn.apply()
+        print("[experiments] predictor attention: SageAttention (8-bit)", flush=True)
     if os.environ.get("EXPERIMENT_FAST_PLANNER", "1") == "1":
         from . import fast_planner
         fast_planner.apply()
@@ -161,6 +167,19 @@ def main():
             if module is not None:
                 module.eval()
                 module.requires_grad_(False)
+        from .quant import model_size_bytes, quantize_model
+        fp_bytes = model_size_bytes(wm.transition_model)
+        smooth = {}
+        if quant == "w8a8_smooth":
+            from .smoothquant import smooth_model
+            alpha = float(os.environ["EXPERIMENT_SMOOTH_ALPHA"])
+            stats = torch.load(os.environ["EXPERIMENT_CALIB_STATS"])
+            smoothed = smooth_model(wm.transition_model, stats, alpha)
+            smooth = {"smooth_alpha": alpha, "calib_stats": os.environ["EXPERIMENT_CALIB_STATS"],
+                      "smoothed_linears": len(smoothed)}
+            print(f"[experiments] SmoothQuant alpha={alpha}: {len(smoothed)} linear layers smoothed", flush=True)
+        replaced = quantize_model(wm.transition_model, "w8a8_fused" if quant == "w8a8_smooth" else quant)
+        print(f"[experiments] predictor variant {quant}: {len(replaced)} linear layers replaced", flush=True)
         wm.forward = recorder.wrap(wm.forward, "predictor")
         if wm.encoder is not None:
             wm.encoder.forward = recorder.wrap(wm.encoder.forward, "encoder")
@@ -168,6 +187,10 @@ def main():
             "torch": torch.__version__, "cuda": torch.version.cuda,
             "gpu": torch.cuda.get_device_name(), "seed": seed,
             "predictor_parameters": sum(p.numel() for p in wm.transition_model.parameters()),
+            "predictor_quant": quant, "predictor_quantized_linears": len(replaced),
+            "predictor_bytes_before_quant": fp_bytes, "predictor_bytes": model_size_bytes(wm.transition_model),
+            **smooth,
+            "predictor_attention": attn,
             "encoder_parameters": sum(p.numel() for p in wm.encoder.parameters()),
             "trainable_parameters": sum(p.numel() for m in (wm.transition_model, wm.encoder) for p in m.parameters() if p.requires_grad),
         })
