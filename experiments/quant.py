@@ -154,6 +154,20 @@ def quantize_model(model: nn.Module, mode: str, skip=()):
     return replaced
 
 
+def apply_variant(model: nn.Module, quant: str, smooth_alpha=None, calib_stats=None):
+    """Apply a `--quant` variant to the predictor in place; `w8a8_smooth` first applies SmoothQuant scaling
+    (experiments/smoothquant.py) with calibration stats `calib_stats` (a .pt path). Returns metadata for
+    hardware.json."""
+    info = {}
+    if quant == "w8a8_smooth":
+        from .smoothquant import smooth_model
+        smoothed = smooth_model(model, torch.load(calib_stats), smooth_alpha)
+        info = {"smooth_alpha": smooth_alpha, "calib_stats": str(calib_stats), "smoothed_linears": len(smoothed)}
+        quant = "w8a8_fused"
+    info["quantized_linears"] = len(quantize_model(model, quant))
+    return info
+
+
 def model_size_bytes(model: nn.Module):
     """Bytes of parameters + persistent buffers as stored (int8 weights count 1 byte)."""
     seen, total = set(), 0

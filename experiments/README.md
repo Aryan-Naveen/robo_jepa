@@ -128,6 +128,14 @@ int8 QKᵀ after subtracting K's per-channel mean, fp16 PV. It combines with any
   | 100M L1 | – | +0.005% | +0.16% | +0.17% |
   | 1B L1 | – | +0.009% | +0.52% | +0.53% |
 
+### Speed, memory and error without the simulator (`bench`)
+
+`python -m experiments bench --model-size <size> --variants fp16 w8a8_smooth w8a8_smooth+sage [--holdout]`
+(`experiments/bench.py`) times KV-cached predictor rollouts on one planner-shaped input: batch 16, 4 context frames,
+horizon 5, the GPU-state step. It reports ms per step, peak memory and KV-cache size. `--holdout` adds the DROID
+holdout rollout L1 (scripts/evals/eval_droid_holdout.py, 1024 clips). Steps and expected numbers:
+[QUANTIZATION.md](../QUANTIZATION.md).
+
 ## Execution and resume behavior
 
 A trial is one task seed and one episode, with task and planner RNG seeds `seed .. seed+trials-1`. Scene remains fixed unless changed with `--scene`. The planner RNG is reseeded at the first CEM call, independently of model-loading RNG consumption. A fresh simulator and planner process per trial isolates state and failures, but reloads weights. Encoder and predictor are explicitly frozen and put in eval mode. This interface supports single-GPU eager execution; larger models may need more GPU memory. Separate simultaneous runs need distinct `--port`, `--master-port`, and output directories.

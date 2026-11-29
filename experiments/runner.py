@@ -96,6 +96,28 @@ def parser():
                    help="refresh <output>/report after every trial")
     r.add_argument("--resume", action="store_true", help="reuse this exact configuration and skip completed trials")
     r.add_argument("--dry-run", action="store_true", help="print resolved configuration and commands without running")
+    b = sub.add_parser("bench", help="predictor speed, memory and DROID holdout error per variant (no simulator)",
+                       description=__import__("experiments.bench", fromlist=["x"]).__doc__,
+                       formatter_class=argparse.RawDescriptionHelpFormatter)
+    b.add_argument("--model-size", choices=STEPS, default="100m")
+    b.add_argument("--variants", nargs="+", default=["fp16", "w8a8_fused", "w8a8_smooth", "w8a8_smooth+sage"],
+                   help="<quant>[+sage]; the first is the reference (default: fp16 w8a8_fused w8a8_smooth "
+                        "w8a8_smooth+sage)")
+    b.add_argument("--models-dir", type=Path, default=Path("models"))
+    b.add_argument("--checkpoint-step", help="e.g. 300k; defaults to the released final checkpoint")
+    b.add_argument("--checkpoint-dir", type=Path, help="explicit directory with config.json and world_model.pth.tar")
+    b.add_argument("--smooth-alpha", type=float, default=0.7)
+    b.add_argument("--calib-stats", type=Path, default=None, help="default experiments/calib/droid_<size>.pt")
+    b.add_argument("--batch-size", type=positive, default=16, help="candidates per predictor call")
+    b.add_argument("--ctx-frames", type=positive, default=4, help="context frames already in the KV cache (1-8)")
+    b.add_argument("--horizon", type=positive, default=5)
+    b.add_argument("--iters", type=positive, default=20, help="timed rollouts (median reported)")
+    b.add_argument("--holdout", action="store_true", help="also measure DROID holdout prediction error")
+    b.add_argument("--holdout-data", type=Path, default=Path("data/droid"), help="converted DROID dataset")
+    b.add_argument("--n-clips", type=positive, default=1024, help="holdout clips (1024 = the reported numbers)")
+    b.add_argument("--clip-seed", type=int, default=2026)
+    b.add_argument("--holdout-batch-size", type=positive, default=16)
+    b.add_argument("--out", type=Path, help="write <out> (JSON) and <out>.md (table)")
     s = sub.add_parser("summarize", help="rebuild aggregate JSON/CSV from completed trials")
     s.add_argument("output", type=Path)
     rep = sub.add_parser("report", help="tables, plots and per-episode videos for a run or a ladder")
@@ -345,6 +367,10 @@ def refresh_report(root):
 def main():
     p = parser()
     a = p.parse_args()
+    if a.command == "bench":
+        from .bench import bench
+        bench(a, STEPS, QUANT_MODES)
+        return
     if a.command == "summarize":
         from .metrics import summarize
         summarize(a.output.resolve())

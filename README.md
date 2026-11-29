@@ -52,6 +52,10 @@ python -m experiments run \
 
 The main arguments are `--task {reach,object_reach,obstacle_reach,push}`, `--model-size {22m,50m,100m,300m,1b,2b,4b,8b}`, and `--trials N`. All parameters are available via `python -m experiments run --help`.
 
+Quantized predictor (int8, SmoothQuant, 8-bit attention) and the simulator-free `python -m experiments bench` for speed, memory and prediction error: see [QUANTIZATION.md](QUANTIZATION.md).
+
+To regenerate the report in `reports/` (100M candidates ladder and model-size comparison), see [REPRODUCE_REPORTS.md](REPRODUCE_REPORTS.md).
+
 Useful variations:
 
 ```bash

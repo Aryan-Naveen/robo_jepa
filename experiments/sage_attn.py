@@ -30,3 +30,8 @@ def _attention(q, k, v, attn_mask, is_causal=False, proj_drop_prob=0.0, scale=No
 def apply():
     import sageattention  # noqa: F401  fail at startup, not on the first planner call
     _modules.attention = _attention
+    STATS.update(sage=0, fallback=0)
+
+
+def remove():
+    _modules.attention = _orig

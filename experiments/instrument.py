@@ -167,19 +167,17 @@ def main():
             if module is not None:
                 module.eval()
                 module.requires_grad_(False)
-        from .quant import model_size_bytes, quantize_model
+        from .quant import model_size_bytes
         fp_bytes = model_size_bytes(wm.transition_model)
-        smooth = {}
-        if quant == "w8a8_smooth":
-            from .smoothquant import smooth_model
-            alpha = float(os.environ["EXPERIMENT_SMOOTH_ALPHA"])
-            stats = torch.load(os.environ["EXPERIMENT_CALIB_STATS"])
-            smoothed = smooth_model(wm.transition_model, stats, alpha)
-            smooth = {"smooth_alpha": alpha, "calib_stats": os.environ["EXPERIMENT_CALIB_STATS"],
-                      "smoothed_linears": len(smoothed)}
-            print(f"[experiments] SmoothQuant alpha={alpha}: {len(smoothed)} linear layers smoothed", flush=True)
-        replaced = quantize_model(wm.transition_model, "w8a8_fused" if quant == "w8a8_smooth" else quant)
-        print(f"[experiments] predictor variant {quant}: {len(replaced)} linear layers replaced", flush=True)
+        from .quant import apply_variant
+        smooth = apply_variant(wm.transition_model, quant,
+                               float(os.environ.get("EXPERIMENT_SMOOTH_ALPHA") or 0),
+                               os.environ.get("EXPERIMENT_CALIB_STATS"))
+        n_quantized = smooth.pop("quantized_linears")
+        if "smoothed_linears" in smooth:
+            print(f"[experiments] SmoothQuant alpha={smooth['smooth_alpha']}: {smooth['smoothed_linears']} linear "
+                  f"layers smoothed", flush=True)
+        print(f"[experiments] predictor variant {quant}: {n_quantized} linear layers replaced", flush=True)
         wm.forward = recorder.wrap(wm.forward, "predictor")
         if wm.encoder is not None:
             wm.encoder.forward = recorder.wrap(wm.encoder.forward, "encoder")
@@ -187,7 +185,7 @@ def main():
             "torch": torch.__version__, "cuda": torch.version.cuda,
             "gpu": torch.cuda.get_device_name(), "seed": seed,
             "predictor_parameters": sum(p.numel() for p in wm.transition_model.parameters()),
-            "predictor_quant": quant, "predictor_quantized_linears": len(replaced),
+            "predictor_quant": quant, "predictor_quantized_linears": n_quantized,
             "predictor_bytes_before_quant": fp_bytes, "predictor_bytes": model_size_bytes(wm.transition_model),
             **smooth,
             "predictor_attention": attn,
