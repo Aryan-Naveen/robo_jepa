@@ -90,6 +90,11 @@ def parser():
     r.add_argument("--smooth-alpha", type=float, default=0.7, help="w8a8_smooth: migration strength (0-1)")
     r.add_argument("--calib-stats", type=Path, default=None,
                    help="w8a8_smooth: calibration stats (default experiments/calib/droid_<size>.pt)")
+    r.add_argument("--cascade-draft", choices=STEPS, help="CEM candidate cascade: this smaller model scores all "
+                   "candidates and the --model-size target re-scores only its top --rescore (experiments/cascade_planner.py)")
+    r.add_argument("--rescore", type=positive, default=16, help="cascade: candidates the target re-scores per iteration")
+    r.add_argument("--rescore-late", type=positive, help="cascade: re-scored candidates from CEM iteration --late-from on")
+    r.add_argument("--late-from", type=int, help="cascade: first CEM iteration (0-based) that uses --rescore-late")
     r.add_argument("--maxnorm", type=float, help="CEM per-step translation bound, metres (default 0.3, the paper's "
                    "ObstacleReach/Push value; DROID per-step moves: median 0.03, 95th percentile 0.10)")
     r.add_argument("--init-std", type=float, help="CEM initial translation std per decision, metres (default 0.3)")
@@ -128,6 +133,37 @@ def parser():
     b.add_argument("--clip-seed", type=int, default=2026)
     b.add_argument("--holdout-batch-size", type=positive, default=16)
     b.add_argument("--out", type=Path, help="write <out> (JSON) and <out>.md (table)")
+    c = sub.add_parser("cascade", help="draft-and-verify with a small draft model: speculative-decoding cost and "
+                       "agreement, and a CEM candidate cascade on DROID clips (no simulator)",
+                       description=__import__("experiments.cascade", fromlist=["x"]).__doc__,
+                       formatter_class=argparse.RawDescriptionHelpFormatter)
+    c.add_argument("--draft", choices=STEPS, default="100m")
+    c.add_argument("--target", choices=STEPS, default="1b")
+    c.add_argument("--tests", nargs="+", choices=["verify", "cascade"], default=["verify", "cascade"])
+    c.add_argument("--models-dir", type=Path, default=Path("models"))
+    c.add_argument("--holdout-data", type=Path, default=Path("data/droid"), help="converted DROID dataset")
+    c.add_argument("--clip-pool", type=positive, default=256, help="encoded clip set to draw from (cached)")
+    c.add_argument("--clip-seed", type=int, default=2026)
+    c.add_argument("--n-verify-clips", type=positive, default=64)
+    c.add_argument("--n-cascade-clips", type=positive, default=16)
+    c.add_argument("--ctx-frames", type=positive, default=2, help="context frames (planner: 2)")
+    c.add_argument("--verify-steps", type=positive, default=5, help="drafted steps per verify pass")
+    c.add_argument("--batch-size", type=positive, default=16, help="candidates per predictor call")
+    c.add_argument("--iters", type=positive, default=10, help="timed repeats (median reported)")
+    c.add_argument("--samples", type=positive, default=64, help="CEM candidates per iteration (N)")
+    c.add_argument("--elites", type=positive, default=4)
+    c.add_argument("--rescore", type=positive, nargs="+", default=[8, 16, 32],
+                   help="cascade: candidates the target re-scores (the draft's top M)")
+    c.add_argument("--cem-iters", type=positive, default=10)
+    c.add_argument("--horizon", type=positive, default=5)
+    c.add_argument("--action-repeat", type=positive, default=1, help="1: one DROID step (0.8 s) per action")
+    c.add_argument("--maxnorm", type=float, default=0.1, help="per-step translation bound (DROID 95th pct: 0.10)")
+    c.add_argument("--robot-init-std", type=float, default=0.1)
+    c.add_argument("--momentum-mean", type=float, default=0.15)
+    c.add_argument("--momentum-std", type=float, default=0.70)
+    c.add_argument("--seed", type=int, default=0)
+    c.add_argument("--no-ranking", action="store_true", help="skip the per-iteration ranking stats")
+    c.add_argument("--out", type=Path, help="write <out> (JSON) and <out>.md")
     s = sub.add_parser("summarize", help="rebuild aggregate JSON/CSV from completed trials")
     s.add_argument("output", type=Path)
     rep = sub.add_parser("report", help="tables, plots and per-episode videos for a run or a ladder")
@@ -203,6 +239,20 @@ def resolve(a):
         c["smooth_alpha"], c["calib_stats"] = smooth_alpha, str(calib.expanduser().resolve())
     if c.pop("attn") == "sage":  # only sage runs record it, so older configs still --resume
         c["attn"] = "sage"
+    draft, rescore, rescore_late, late_from = (c.pop(k) for k in ("cascade_draft", "rescore", "rescore_late",
+                                                                     "late_from"))
+    if draft:  # only cascade runs record these, so older configs still --resume
+        if (rescore_late is None) != (late_from is None):
+            raise ValueError("--rescore-late and --late-from go together")
+        if max(rescore, rescore_late or 0) >= c["samples"]:
+            raise ValueError("--rescore (and --rescore-late) must be below --samples")
+        draft_dir = Path(c["models_dir"]) / f"wm-scaling-{draft}-norms"
+        weights = f"cooldown_{draft}_{STEPS[draft]}.pth.tar"
+        if not (draft_dir / weights).is_file():
+            raise FileNotFoundError(f"Missing draft checkpoint: {draft_dir / weights}")
+        c.update(cascade_draft=draft, rescore=rescore, cascade_draft_dir=str(draft_dir), cascade_draft_weights=weights)
+        if late_from is not None:
+            c.update(rescore_late=rescore_late, late_from=late_from)
     for k in ("obstacle_class", "view_weights"):  # only recorded when set, so older configs still --resume
         if c[k] is None:
             c.pop(k)
@@ -322,6 +372,10 @@ def run_trial(c, seed):
                EXPERIMENT_QUANT=c.get("quant", "none"), EXPERIMENT_SMOOTH_ALPHA=str(c.get("smooth_alpha", "")),
                EXPERIMENT_CALIB_STATS=c.get("calib_stats", ""),
                EXPERIMENT_ATTN=c.get("attn", "sdpa"),
+               EXPERIMENT_CASCADE_DRAFT_DIR=c.get("cascade_draft_dir", ""),
+               EXPERIMENT_CASCADE_DRAFT_WEIGHTS=c.get("cascade_draft_weights", ""),
+               EXPERIMENT_RESCORE=str(c.get("rescore", "")), EXPERIMENT_RESCORE_LATE=str(c.get("rescore_late", "")),
+               EXPERIMENT_LATE_FROM=str(c.get("late_from", "")),
                EXPERIMENT_RUNNING_COST=str(int(c.get("running_cost", False))))
     # Fail before spawning if another experiment owns either port.
     for port in (c["port"], c["master_port"]):
@@ -395,6 +449,10 @@ def main():
     if a.command == "bench":
         from .bench import bench
         bench(a, STEPS, QUANT_MODES)
+        return
+    if a.command == "cascade":
+        from .cascade import run
+        run(a, STEPS)
         return
     if a.command == "summarize":
         from .metrics import summarize

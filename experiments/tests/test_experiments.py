@@ -162,6 +162,16 @@ class ExperimentsTest(unittest.TestCase):
         self.assertEqual(config("--attn", "sage")["attn"], "sage")
         self.assertNotIn("attn", config())  # older configs still --resume
 
+    def test_cascade_option(self):
+        c = config("--samples", "64", "--cascade-draft", "100m", "--rescore", "16")
+        self.assertEqual((c["cascade_draft"], c["rescore"], c["cascade_draft_weights"]),
+                         ("100m", 16, "cooldown_100m_150k.pth.tar"))
+        self.assertNotIn("cascade_draft", config())  # older configs still --resume
+        with self.assertRaises(ValueError):
+            config("--samples", "16", "--cascade-draft", "100m", "--rescore", "16")
+        with self.assertRaises(ValueError):
+            config("--samples", "64", "--cascade-draft", "100m", "--rescore-late", "32")
+
     def test_sage_attention_matches_sdpa(self):
         import importlib.util
         import torch
@@ -304,6 +314,23 @@ class ExperimentsTest(unittest.TestCase):
         self.assertEqual(r.calls[0]["output_tokens"], 2)
         self.assertIsNone(r.calls[0]["peak_allocated_bytes"])
 
+    def test_cascade_cem(self):
+        import torch
+        from experiments.cascade import cascade_scorer, cem, sample
+        a = parser().parse_args(["cascade", "--cem-iters", "4"])
+        plans = sample(torch.zeros(5, 7), torch.full((5, 7), 0.1), 64, np.random.default_rng(0), 0.1)
+        self.assertEqual(tuple(plans.shape), (64, 5, 7))
+        self.assertLessEqual(float(plans[..., :3].norm(dim=-1).max()), 0.1 + 1e-6)
+        self.assertEqual(float(plans[..., 3:].abs().max()), 0.0)  # translation only
+        goal = torch.tensor([0.02, -0.01, 0.03])
+        target = lambda p: -(p[:, :, :3] - goal).norm(dim=-1).sum(1)  # noqa: E731
+        noisy = lambda p: target(p) + 0.01 * torch.randn(len(p))  # noqa: E731
+        ref = cem(lambda p: (target(p), None), a, seed=3)
+        # the draft's top M = all candidates: the cascade is target-only CEM
+        self.assertTrue(torch.equal(cem(cascade_scorer(noisy, target, 64), a, seed=3), ref))
+        # a draft that ranks like the target: the cascade keeps the target's elites
+        self.assertTrue(torch.equal(cem(cascade_scorer(lambda p: 2 * target(p), target, 8), a, seed=3), ref))
+        self.assertLess(float((ref[:, :3] - goal).norm(dim=-1).mean()), 0.03)
     def test_benchmark_options(self):
         c = config("--obstacle-class", "Toaster", "--maxnorm", "0.1", "--init-std", "0.1", "--running-cost",
                    "--view-weights", "0.8", "0.2")
@@ -343,6 +370,25 @@ class ExperimentsTest(unittest.TestCase):
         np.random.seed(5)
         running = planner_cem.cem(model, state, goal, running_cost=True, **kw)
         self.assertFalse(torch.equal(running[1][-1], results[0][1][-1]))
+
+    def test_cascade_planner_matches_planner_cem(self):
+        """A draft that ranks like the target (or M >= N) keeps the target-only planner's elites, with either cost."""
+        import torch
+        from experiments import planner_cem
+        from experiments.cascade_planner import cascade_cem
+        model, state, goal, objective = _mock_world_model()
+        kw = dict(rollout=3, cem_steps=4, samples=8, num_batches=2, cutoff=4, maxnorm=0.1, robot_init_std=0.1,
+                  momentum_std=0.7, objective=objective, device="cpu", total_steps=10)
+        for running in (False, True):
+            np.random.seed(5)
+            ref = planner_cem.cem(model, state, goal, running_cost=running, **kw)
+            for m in (16, 8):
+                np.random.seed(5)
+                out = cascade_cem(model, state, goal, draft=model, draft_state=state, rescore=m, running_cost=running,
+                                  **kw)
+                for a, b in zip(ref, out):
+                    for x, y in zip(a, b):
+                        self.assertTrue(torch.equal(x, y))
 
     def test_running_cost_scorer(self):
         """Final-step objective = mpc_utils.cem's single-goal scoring; the running cost also scores earlier steps."""

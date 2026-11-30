@@ -176,6 +176,26 @@ horizon 5, the GPU-state step. It reports ms per step, peak memory and KV-cache 
 holdout rollout L1 (scripts/evals/eval_droid_holdout.py, 1024 clips). Steps and expected numbers:
 [QUANTIZATION.md](../QUANTIZATION.md).
 
+## Draft model: speculative decoding and CEM cascade (`cascade`, no simulator)
+
+`python -m experiments cascade --draft 100m --target 1b --holdout-data /abs/path/to/droid --out results/cascade/100m_1b.json`
+(`experiments/cascade.py`, ~45 min) treats DROID holdout clips as planning problems: 2 context frames, the real
+frame 5 steps later as the goal, the clip's own actions as a reference plan.
+
+- **`verify`:** step-level speculative decoding. Times one target pass that checks k drafted frames against k cached
+  target steps, and measures draft/target agreement (relative L2, cosine) with accepted steps per threshold.
+- **`cascade`:** in CEM (same sampler, objective and elite update as `mpc_utils.cem`), the draft scores all N
+  candidates and the target re-scores only the draft's top M (`--rescore 8 16 32`). Reports ranking agreement per
+  CEM stage, and the final plan's quality and time per decision against target-only and draft-only CEM.
+
+`--tests verify` or `--tests cascade` runs one part; `--n-cascade-clips 4 --cem-iters 3` is a quick check.
+
+In RoboCasa runs: `run ... --model-size 1b --cascade-draft 100m --rescore 16` (`experiments/cascade_planner.py`).
+CEM draws its candidates exactly as `mpc_utils.cem` does; the draft gets its own KV-cached context by replaying the
+planner's warm-up steps. With `--rescore` ≥ `--samples` it matches the stock planner exactly. `--rescore-late M2
+--late-from i` re-scores M2 from CEM iteration i on. Draft forwards are recorded as module `draft` in
+`efficiency.json`/`summary.json`; planning time per decision includes them.
+
 ## Execution and resume behavior
 
 A trial is one task seed and one episode, with task and planner RNG seeds `seed .. seed+trials-1`. Scene remains fixed unless changed with `--scene`. The planner RNG is reseeded at the first CEM call, independently of model-loading RNG consumption. A fresh simulator and planner process per trial isolates state and failures, but reloads weights. Encoder and predictor are explicitly frozen and put in eval mode. This interface supports single-GPU eager execution; larger models may need more GPU memory. Separate simultaneous runs need distinct `--port`, `--master-port`, and output directories.
