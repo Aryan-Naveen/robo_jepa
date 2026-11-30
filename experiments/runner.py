@@ -15,6 +15,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 QUANT_MODES = ("none", "fp16", "w8a16", "w8a8", "w8a8_fused", "w8a8_fake", "w8a8_smooth")
 INT8_MODES = ("w8a16", "w8a8", "w8a8_fused", "w8a8_fake", "w8a8_smooth")
+SPEC_MODES = ("none", "target", "draft", "cascade", "draft_then_target", "check")
 STEPS = {"22m": "150k", "50m": "120k", "100m": "150k", "300m": "300k", "1b": "300k", "2b": "450k", "4b": "450k", "8b": "300k"}
 TASKS = ("reach", "object_reach", "obstacle_reach", "push")
 # Presets fill only the options left unset on the command line.
@@ -90,6 +91,15 @@ def parser():
     r.add_argument("--attn", choices=("sdpa", "sage"), default="sdpa",
                    help="predictor attention: sdpa = stock; sage = 8-bit SageAttention (experiments/sage_attn.py; "
                         "needs pip install --no-deps sageattention==1.0.6)")
+    r.add_argument("--spec", choices=SPEC_MODES, default="none",
+                   help="two-model planner (experiments/spec_planner.py): cascade = a draft predictor scores all "
+                        "candidates and --model-size re-scores its top --spec-top-m; draft_then_target = draft for "
+                        "the early CEM iterations, --model-size for the last --spec-target-iters; draft = draft "
+                        "only; target / check = this loop with --model-size only (must match the stock planner)")
+    r.add_argument("--draft-size", choices=STEPS, default="50m", help="--spec: the draft predictor")
+    r.add_argument("--spec-top-m", type=positive, default=16, help="--spec cascade: candidates the target re-scores")
+    r.add_argument("--spec-target-iters", type=positive, default=3,
+                   help="--spec draft_then_target: final CEM iterations run by the target")
     r.add_argument("--fast-planner", action=argparse.BooleanOptionalAction, default=True,
                    help="skip the planner's per-batch gc.collect() and GPU->CPU state copy (same numerics)")
     r.add_argument("--report", action=argparse.BooleanOptionalAction, default=True,
@@ -193,6 +203,15 @@ def resolve(a):
         c["smooth_alpha"], c["calib_stats"] = smooth_alpha, str(calib.expanduser().resolve())
     if c.pop("attn") == "sage":  # only sage runs record it, so older configs still --resume
         c["attn"] = "sage"
+    spec = {k: c.pop(k) for k in ("spec", "draft_size", "spec_top_m", "spec_target_iters")}
+    if spec["spec"] != "none":  # only spec runs record these, so older configs still --resume
+        draft = Path(c["models_dir"]) / f"wm-scaling-{spec['draft_size']}-norms"
+        weights = f"cooldown_{spec['draft_size']}_{STEPS[spec['draft_size']]}.pth.tar"
+        if spec["spec"] not in ("target", "check") and not (draft / weights).is_file():
+            raise FileNotFoundError(f"Missing draft checkpoint: {draft / weights}")
+        if spec["spec_top_m"] > a.samples:
+            raise ValueError("--spec-top-m cannot exceed --samples")
+        c.update(spec, draft_dir=str(draft), draft_weights=weights)
     c["embodiment_id"] = 3
     c["schema_version"] = 2
     return c
@@ -297,7 +316,11 @@ def run_trial(c, seed):
                EXPERIMENT_FLOPS=c["flops"], EXPERIMENT_FAST_PLANNER=str(int(c["fast_planner"])),
                EXPERIMENT_QUANT=c.get("quant", "none"), EXPERIMENT_SMOOTH_ALPHA=str(c.get("smooth_alpha", "")),
                EXPERIMENT_CALIB_STATS=c.get("calib_stats", ""),
-               EXPERIMENT_ATTN=c.get("attn", "sdpa"))
+               EXPERIMENT_ATTN=c.get("attn", "sdpa"),
+               EXPERIMENT_SPEC=c.get("spec", ""), EXPERIMENT_SPEC_DRAFT_DIR=c.get("draft_dir", ""),
+               EXPERIMENT_SPEC_DRAFT_WEIGHTS=c.get("draft_weights", ""),
+               EXPERIMENT_SPEC_TOP_M=str(c.get("spec_top_m", "")),
+               EXPERIMENT_SPEC_TARGET_ITERS=str(c.get("spec_target_iters", "")))
     # Fail before spawning if another experiment owns either port.
     for port in (c["port"], c["master_port"]):
         with socket.socket() as sock:

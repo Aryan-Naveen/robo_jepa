@@ -1,0 +1,181 @@
+# Copyright (c) 2026 RoboJEPA experiment contributors.
+# Licensed under the LICENSE file in the root directory of this source tree.
+
+"""Figures for the speculative-decoding experiments, from their JSON results (matplotlib only, no torch).
+
+    python -m experiments.spec_plots --cost results/spec_cost/cost.json --fidelity results/spec_fidelity/summary.json \
+        --out results/figures
+
+Colors: model sizes are an ordered family, so they share one blue ramp from light (small) to dark (large); the
+draft choices in the fidelity plot are up to three unordered series and take the first three categorical slots.
+Both sets pass the dataviz palette validator on a white surface (the ramp as an ordinal ramp, the three slots on
+all pairs). Every line is also labeled at its end, and the report tabulates the same numbers.
+"""
+
+import argparse
+import json
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+
+INK, MUTED, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
+SIZE_RAMP = {"22m": "#84b9f3", "50m": "#519ced", "100m": "#257de0", "300m": "#1b64be", "1b": "#0e3d7e"}
+CATEGORICAL = ["#257de0", "#f47230", "#00b894"]
+ORDER = ["22m", "50m", "100m", "300m", "1b"]
+LABEL = {"22m": "22M", "50m": "50M", "100m": "100M", "300m": "300M", "1b": "1B"}
+
+plt.rcParams.update({
+    "font.family": "DejaVu Sans", "font.size": 8.5, "axes.edgecolor": AXIS, "axes.labelcolor": MUTED,
+    "axes.titlesize": 9.5, "axes.titleweight": "bold", "axes.titlecolor": INK, "axes.titlelocation": "left",
+    "xtick.color": MUTED, "ytick.color": MUTED, "axes.spines.top": False, "axes.spines.right": False,
+    "axes.grid": True, "axes.grid.axis": "y", "grid.color": GRID, "grid.linewidth": 0.6, "axes.axisbelow": True,
+    "lines.linewidth": 2.0, "lines.markersize": 5.5, "legend.frameon": False, "legend.fontsize": 8,
+    "figure.dpi": 150, "savefig.bbox": "tight", "pdf.fonttype": 42,
+})
+
+
+def end_labels(ax, items, pad):
+    """Label each line at its last point (x, y, text, color); nudge labels apart so they do not overlap."""
+    lo, hi = ax.get_ylim()
+    gap = (hi - lo) * 0.06
+    x_text = max(i[0] for i in items) + pad
+    placed = []
+    for x, y, text, color in sorted(items, key=lambda i: i[1]):
+        y_text = y if not placed or y - placed[-1] >= gap else placed[-1] + gap
+        placed.append(y_text)
+        ax.annotate(text, (x, y), xytext=(x_text, y_text), color=INK, fontsize=8, va="center", annotation_clip=False)
+        ax.plot([x], [y], marker="o", color=color, markersize=5.5, markeredgecolor="white", markeredgewidth=1.0,
+                clip_on=False, zorder=5)
+
+
+def reference(ax, y, text):
+    """A reference level with its meaning written under the line, on a white patch so data stays readable."""
+    ax.axhline(y, color=MUTED, linewidth=1.0, zorder=1)
+    ax.annotate(text, (ax.get_xlim()[0], y), xytext=(4, -4), textcoords="offset points", color=MUTED, fontsize=7.5,
+                va="top", bbox=dict(facecolor="white", edgecolor="none", pad=1.0, alpha=0.85), zorder=2)
+
+
+def cost_figure(cost, out, stat="_min"):
+    """Parallel pass over K frames / K sequential steps, by model size, at the planner's batch and at batch 1."""
+    rows = {(r["size"], r["batch"]): r for r in cost["rows"] if "forward_ms" in r}
+    batches = sorted({b for _, b in rows})
+    show = [b for b in (max(batches), min(batches))]
+    fig, axes = plt.subplots(1, len(show), figsize=(7.0, 2.9), sharey=True)
+    for ax, batch in zip(axes, show):
+        labels = []
+        for size in ORDER:
+            r = rows.get((size, batch))
+            if not r:
+                continue
+            fwd, par = r["forward_ms" + stat], {int(k): v for k, v in r["parallel_ms" + stat].items()}
+            ks = [k for k in sorted(par) if k <= len(fwd)]
+            ratio = [par[k] / sum(fwd[:k]) for k in ks]
+            ax.plot(ks, ratio, color=SIZE_RAMP[size], label=LABEL[size])
+            labels.append((ks[-1], ratio[-1], LABEL[size], SIZE_RAMP[size]))
+        ax.set_title(f"Batch {batch}" + (" (planner setting)" if batch == 16 else ""))
+        ax.set_xlabel("frames verified in one pass, K")
+        ax.set_xlim(1, max(ks))
+        ax.set_ylim(0, max(1.6, ax.get_ylim()[1]))
+        reference(ax, 1.0, "break-even with K sequential steps")
+        end_labels(ax, labels, 0.25)
+    axes[0].set_ylabel("parallel pass ÷ K sequential steps")
+    axes[0].legend(title="predictor", title_fontsize=8, loc="upper left", ncols=5, columnspacing=1.0, handlelength=1.2,
+                   bbox_to_anchor=(0.0, -0.22))
+    fig.savefig(out / "cost_ratio.pdf")
+    fig.savefig(out / "cost_ratio.png", dpi=200)
+    plt.close(fig)
+
+
+def speedup_figure(cost, out, target="1b", stat="_min"):
+    """Best-case speedup of frame-level draft-verify (every frame accepted) against batch size."""
+    rows = {(r["size"], r["batch"]): r for r in cost["rows"] if "forward_ms" in r}
+    batches = sorted({b for _, b in rows})
+    drafts = [s for s in ("22m", "50m", "100m") if any((s, b) in rows for b in batches)]
+    fig, ax = plt.subplots(figsize=(4.4, 2.9))
+    labels = []
+    for draft, color in zip(drafts, CATEGORICAL):
+        ys = []
+        for b in batches:
+            d, t = rows.get((draft, b)), rows.get((target, b))
+            best = None
+            if d and t:
+                par = {int(k): v for k, v in t["parallel_ms" + stat].items()}
+                for k in range(2, len(t["forward_ms" + stat]) + 1):
+                    if k in par:
+                        s = sum(t["forward_ms" + stat][:k]) / (sum(d["forward_ms" + stat][:k]) + par[k])
+                        best = s if best is None else max(best, s)
+            ys.append(best)
+        xs = [i for i, y in enumerate(ys) if y is not None]
+        ax.plot(xs, [ys[i] for i in xs], color=color, marker="o", markeredgecolor="white", markeredgewidth=1.0,
+                label=f"{LABEL[draft]} draft")
+        if xs:
+            labels.append((xs[-1], ys[xs[-1]], f"{LABEL[draft]} draft", color))
+    ax.set_xticks(range(len(batches)), [str(b) for b in batches])
+    ax.set_xlabel("candidates per predictor call (batch size)")
+    ax.set_ylabel(f"best-case speedup over {LABEL[target]} alone")
+    ax.set_title("Frame-level draft–verify, every frame accepted")
+    ax.set_ylim(0, max(1.6, ax.get_ylim()[1]))
+    ax.set_xlim(-0.2, len(batches) - 1)
+    reference(ax, 1.0, "no speedup")
+    end_labels(ax, labels, 0.12)
+    ax.legend(loc="upper left", bbox_to_anchor=(0.0, -0.22), ncols=3, columnspacing=1.0, handlelength=1.2)
+    fig.savefig(out / "best_case_speedup.pdf")
+    fig.savefig(out / "best_case_speedup.png", dpi=200)
+    plt.close(fig)
+
+
+def fidelity_figure(summary, out, target="1b", candidates=64, bar=0.9):
+    """Candidate-level speculation: elites kept against cost, one line per draft, one point per M."""
+    steps = sorted({int(k.rsplit("@", 1)[1]) for k in summary["pairs"]})
+    fig, axes = plt.subplots(1, len(steps), figsize=(7.0, 2.9), sharey=True)
+    axes = [axes] if len(steps) == 1 else list(axes)
+    for ax, s in zip(axes, steps):
+        labels = []
+        for draft, color in zip(("22m", "50m", "100m"), CATEGORICAL):
+            e = summary["pairs"].get(f"{draft}>{target}@{s}")
+            if not e:
+                continue
+            ms = [m for m in (4, 8, 16, 32) if f"recall@{m}" in e]
+            xs = [e["cost_ratio"] + m / candidates for m in ms]
+            ys = [e[f"recall@{m}"] for m in ms]
+            ax.plot(xs, ys, color=color, marker="o", markeredgecolor="white", markeredgewidth=1.0,
+                    label=f"{LABEL[draft]} draft")
+            labels.append((xs[-1], ys[-1], LABEL[draft], color))
+            if draft == "50m":
+                for x, y, m in zip(xs, ys, ms):
+                    ax.annotate(f"M={m}", (x, y), xytext=(0, 7), textcoords="offset points", ha="center",
+                                fontsize=7, color=MUTED)
+        ax.set_title(f"Goal {s} steps ahead")
+        ax.set_xlabel(f"planning cost ÷ {LABEL[target]} alone")
+        ax.set_ylim(0, 1.05)
+        ax.set_xlim(0, max(1.0, ax.get_xlim()[1]))
+        reference(ax, bar, f"decision bar: {bar:.0%} of elites kept")
+        end_labels(ax, labels, 0.03)
+    axes[0].set_ylabel(f"share of {LABEL[target]}'s top-4 kept by the draft")
+    axes[0].legend(loc="upper left", bbox_to_anchor=(0.0, -0.22), ncols=3, columnspacing=1.0, handlelength=1.2)
+    fig.savefig(out / "fidelity_frontier.pdf")
+    fig.savefig(out / "fidelity_frontier.png", dpi=200)
+    plt.close(fig)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--cost", type=Path)
+    p.add_argument("--fidelity", type=Path, help="summary.json written by `spec_fidelity report`")
+    p.add_argument("--out", type=Path, required=True)
+    a = p.parse_args()
+    a.out.mkdir(parents=True, exist_ok=True)
+    if a.cost and a.cost.exists():
+        cost = json.loads(a.cost.read_text())
+        cost_figure(cost, a.out)
+        speedup_figure(cost, a.out)
+    if a.fidelity and a.fidelity.exists():
+        fidelity_figure(json.loads(a.fidelity.read_text()), a.out)
+    print(f"figures in {a.out}: {sorted(f.name for f in a.out.glob('*.pdf'))}")
+
+
+if __name__ == "__main__":
+    main()

@@ -155,6 +155,9 @@ def main():
     if os.environ.get("EXPERIMENT_FAST_PLANNER", "1") == "1":
         from . import fast_planner
         fast_planner.apply()
+    if os.environ.get("EXPERIMENT_SPEC"):
+        from . import spec_planner
+        spec_planner.apply(trial)  # before cem and load_pretrained are wrapped below
     capture_scene(trial)
     stats = trial / "efficiency.json"
     atexit.register(recorder.dump, stats)

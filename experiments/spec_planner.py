@@ -1,0 +1,288 @@
+# Copyright (c) 2026 RoboJEPA experiment contributors.
+# Licensed under the LICENSE file in the root directory of this source tree.
+
+"""Two-model CEM for the planner: `python -m experiments run --spec <mode> --draft-size <size>`.
+
+The stock planner (app/robo_jepa/mpc/mpc_utils.py `cem`) rolls every candidate out with one predictor. Here a small
+draft predictor shares the work with the run's `--model-size` predictor (the target). Both read and write the same
+latents, so they score the same candidates against the same goal.
+
+Modes (`EXPERIMENT_SPEC`):
+  * `cascade`: candidate-level speculation. Each CEM iteration the draft rolls out all N candidates, the target
+    re-scores only the draft's best `--spec-top-m`, and the elites are the target's best among those. The target
+    does M / N of its usual work.
+  * `draft_then_target`: the draft alone for the early iterations, the target alone for the last
+    `--spec-target-iters`.
+  * `draft`: the draft alone (the cheap end of the trade-off).
+  * `target`: the target alone, through this file's CEM loop. It must reproduce the stock planner.
+  * `check`: runs the stock `cem` and this loop in `target` mode from the same random state at every decision,
+    logs the largest difference between their plans, and returns the stock result.
+
+The loop mirrors `mpc_utils.cem` for the runner's settings (one process, one goal image): candidates are drawn in
+the same random-number order, elites are refit with the same momentum rule. `instrument.py` keeps timing each
+decision around it; the target's forwards stay under its "predictor" recorder, and the draft's time and the number
+of candidates each model scored go to `<trial>/spec.json`.
+"""
+
+import inspect
+import json
+import os
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+
+MODES = ("target", "draft", "cascade", "draft_then_target", "check")
+
+
+def sample_actions(samples, rollout, mean, std, maxnorm, translation_only, use_gripper, maxgripper):
+    """One batch of candidate action sequences [samples, rollout, 7], drawn exactly as mpc_utils.cem draws them
+    (same calls in the same order, so the two consume the random stream identically)."""
+    steps = []
+    for h in range(rollout):
+        r = np.random.uniform(size=samples)
+        th1 = np.random.uniform(size=samples) * 2 * np.pi
+        th2 = np.random.uniform(size=samples) * 2 * np.pi
+        x = r * np.cos(th1) * np.cos(th2)
+        y = r * np.cos(th1) * np.sin(th2)
+        z = r * np.sin(th1)
+        action_samples = torch.from_numpy(np.stack([x, y, z], axis=1)).float()
+        rotation_samples = torch.from_numpy(np.random.normal(size=(samples, 3))).float()
+        action_samples = torch.cat([action_samples, rotation_samples], dim=1)
+        action_samples = action_samples * std[h][:6] + mean[h][:6]
+        if translation_only:
+            action_samples[:, 3:6] = 0.0
+        norms = action_samples[:, :3].norm(p=2, dim=1, keepdim=True)
+        action_samples[:, :3] = torch.where(norms < maxnorm, action_samples[:, :3],
+                                            action_samples[:, :3] / norms * maxnorm)
+        if use_gripper:
+            gripper = torch.randn((samples, 1)) * std[h][6:] + mean[h][6:]
+            gripper.clip_(min=-maxgripper, max=maxgripper)
+        else:
+            gripper = torch.zeros((samples, 1))
+        steps.append(torch.cat([action_samples, gripper], dim=1)[:, None])
+    return torch.cat(steps, dim=1)
+
+
+def roll(step, base, actions, action_repeat, device, use_cache):
+    """Roll one batch of action sequences out from `base` and return the last predictor output [k, 1, V, H, W, C]."""
+    history, out = base.to(device), None
+    for h in range(actions.shape[1]):
+        new_action = actions[:, h:h + 1]
+        for _ in range(action_repeat):
+            out, history = step(new_action / action_repeat, history, no_grad=True, device=device, use_cache=use_cache,
+                                batch=100)
+    return out
+
+
+def refit(mean, std, actions, reward_batches, verified, p):
+    """Elite selection and the momentum update of mpc_utils.cem. `verified` marks the candidates whose reward may
+    be used (all of them, except in a cascade). Returns the new mean and std and the elites' mean per-view return."""
+    returns = reward_batches.sum(1)
+    sims = returns.clone()
+    cutoff_n = int(p["cutoff"]) if p["cutoff"] > 1 else max(int(len(actions) * (1 - p["cutoff"])), 3)
+    weights = p["view_weights"] or [1.0 / returns.shape[1]] * returns.shape[1]
+    for j, w in enumerate(weights):
+        returns[:, j] *= w
+    score = returns.sum(1)
+    score[~verified] = -float("inf")
+    top = score.topk(cutoff_n, largest=True)
+    selected = actions[top.indices]
+    new_mean, new_std = selected.mean(0), selected.std(0)
+    reward_mask = (reward_batches.sum(2) != 0).any(0).flip(0).long().cumsum(0).flip(0).bool()
+    mean_update = torch.cat([new_mean[:, :6] * (1 - p["momentum_mean"]) + mean[:, :6] * p["momentum_mean"],
+                             new_mean[:, 6:] * (1 - p["momentum_mean_gripper"]) + mean[:, 6:] * p["momentum_mean_gripper"]],
+                            dim=1)
+    std_update = torch.cat([new_std[:, :6] * (1 - p["momentum_std"]) + std[:, :6] * p["momentum_std"],
+                            new_std[:, 6:] * (1 - p["momentum_std_gripper"]) + std[:, 6:] * p["momentum_std_gripper"]],
+                           dim=1)
+    mean = torch.where(reward_mask.unsqueeze(1), mean_update, mean)
+    std = torch.where(reward_mask.unsqueeze(1), std_update, std)
+    return mean, std, sims[top.indices].mean(0)
+
+
+class SpecPlanner:
+    def __init__(self, mode, trial, stock_cem, loader):
+        if mode not in MODES:
+            raise ValueError(f"EXPERIMENT_SPEC={mode!r}: use one of {MODES}")
+        self.mode, self.trial, self.stock_cem, self.loader = mode, Path(trial), stock_cem, loader
+        self.signature = inspect.signature(stock_cem)
+        self.top_m = int(os.environ.get("EXPERIMENT_SPEC_TOP_M") or 16)
+        self.target_iters = int(os.environ.get("EXPERIMENT_SPEC_TARGET_ITERS") or 3)
+        self.draft = None
+        self.prev = None  # the previous decision's newest real frame and pose: the draft's cache is warmed from it
+        self.decisions = []
+        self.stats = None
+
+    # -- draft model ------------------------------------------------------------------------------------------
+
+    def load_draft(self, device):
+        wm = self.loader(os.environ["EXPERIMENT_SPEC_DRAFT_DIR"], load_encoder=False, load_decoder=False,
+                         device=device, weights_filename=os.environ["EXPERIMENT_SPEC_DRAFT_WEIGHTS"])
+        wm.transition_model.eval()
+        wm.transition_model.requires_grad_(False)
+        wm.transition_model.to(device)
+        self.draft = wm
+        print(f"[experiments] spec: draft predictor loaded from {os.environ['EXPERIMENT_SPEC_DRAFT_DIR']} "
+              f"({sum(p.numel() for p in wm.transition_model.parameters()) / 1e6:.0f}M parameters)", flush=True)
+
+    def shadow_state(self, model, wm_state, device):
+        """The state `model` would be in at this decision: policy_client.py warms the target's KV cache with the
+        previous real frame and the pose difference between the two frames (state-delta embodiment), then feeds the
+        newest frame. The same is done here for another model from the frame and pose remembered at the previous
+        decision."""
+        from app.robo_jepa.embodiment_preprocessing import resolve_embodiment_name
+        from app.robo_jepa.world_model import STATE_DELTA_EMBODIMENTS, WorldModelState
+        feats, states = wm_state.features, wm_state.states
+        meta = dict(view_map=wm_state.view_map, embodiment_ids=wm_state.embodiment_ids)
+        if wm_state.cache is None:  # first decision of an episode: one frame, nothing cached
+            return WorldModelState.from_features(features=feats, states=states, **meta)
+        name = resolve_embodiment_name(wm_state.embodiment_ids, getattr(model.model, "embodiment_list", None))
+        if name not in STATE_DELTA_EMBODIMENTS or self.prev is None or states is None:
+            raise NotImplementedError(f"spec planner: cannot rebuild the context for embodiment {name!r}")
+        prev_feats, prev_states = self.prev
+        st = WorldModelState.from_features(features=prev_feats, states=prev_states, **meta).to(device)
+        action = states.detach().cpu() - prev_states  # state-delta: the action is the pose difference
+        with torch.no_grad():
+            _, st = model.step(action, st, no_grad=True, device=device, use_cache=True, batch=100)
+        st.features, st.states = feats.to(device), states.to(device)
+        return st
+
+    # -- CEM --------------------------------------------------------------------------------------------------
+
+    def timed(self, key, fn):
+        sync = torch.cuda.synchronize if torch.cuda.is_available() else (lambda: None)
+        sync()
+        t = time.perf_counter()
+        out = fn()
+        sync()
+        self.stats[key] += time.perf_counter() - t
+        return out
+
+    def loop(self, mode, p):
+        """mpc_utils.cem with a choice of which predictor scores which candidates."""
+        if isinstance(p["goal_features"], dict) or p["world_size"] != 1:
+            raise NotImplementedError("spec planner: one process and a single goal image only")
+        wm, wm_state, device, samples = p["world_model"], p["wm_state"], p["device"], p["samples"]
+        step_func = p["step_func"] or wm.step
+        rollout = min(p["rollout"], p["total_steps"] - p["global_step"])
+        action_dim = p["action_dim"]
+        if p["prev_actions"] is None:
+            mean = torch.zeros((rollout, action_dim))
+        else:
+            mean = p["prev_actions"]
+            if len(mean) < rollout:
+                mean = torch.cat([mean, torch.zeros((rollout - len(mean), action_dim))])
+        std = torch.cat([torch.ones((rollout, action_dim - 1)) * p["robot_init_std"],
+                         torch.ones((rollout, 1)) * p["gripper_init_std"]], dim=1)
+        if p["translation_only"]:
+            std[:, 3:6] = 0.0
+        target_state = wm_state.repeat(samples)
+        views = target_state.features.shape[2]
+        n = samples * p["num_batches"]
+        draft_state = None
+        if mode != "target":
+            draft_state = self.timed("draft_warm_s", lambda: self.shadow_state(self.draft, wm_state, device)).repeat(samples)
+        goal = p["goal_features"].flatten(3, 5)
+
+        def score(step, base, actions):
+            out = roll(step, base, actions, p["action_repeat"], device, p["use_cache"])
+            return p["objective"](goal, out.flatten(3, 5).to(device)).cpu()[:, 0]  # [k, V]
+
+        rewards, mean_list, std_list = [], [], []
+        for it in range(p["cem_steps"]):
+            actions = torch.cat([sample_actions(samples, rollout, mean, std, p["maxnorm"], p["translation_only"],
+                                                p["use_gripper"], p["maxgripper"]) for _ in range(p["num_batches"])])
+            it_mode = mode
+            if mode == "draft_then_target":
+                it_mode = "target" if it >= p["cem_steps"] - self.target_iters else "draft"
+            reward_batches = torch.zeros((n, rollout, views))
+            verified = torch.ones(n, dtype=torch.bool)
+            last = rollout - 1
+            if it_mode in ("draft", "cascade"):
+                draft_rewards = self.timed("draft_s", lambda: torch.cat([
+                    score(self.draft.step, draft_state, actions[i:i + samples]) for i in range(0, n, samples)]))
+                self.stats["draft_candidates"] += n
+                reward_batches[:, last] = draft_rewards
+            if it_mode == "target":
+                reward_batches[:, last] = self.timed("target_s", lambda: torch.cat([
+                    score(step_func, target_state, actions[i:i + samples]) for i in range(0, n, samples)]))
+                self.stats["target_candidates"] += n
+            elif it_mode == "cascade":
+                weights = p["view_weights"] or [1.0 / views] * views
+                keep = (draft_rewards * torch.tensor(weights)).sum(1).topk(min(self.top_m, n)).indices
+
+                def rescore():
+                    out = torch.zeros((n, views))
+                    for i in range(0, len(keep), samples):
+                        chunk = keep[i:i + samples]
+                        base = target_state if len(chunk) == samples else wm_state.repeat(len(chunk))
+                        out[chunk] = score(step_func, base, actions[chunk])
+                    return out
+                target_rewards = self.timed("target_s", rescore)
+                self.stats["target_candidates"] += len(keep)
+                reward_batches = torch.zeros((n, rollout, views))
+                reward_batches[:, last] = target_rewards
+                verified = torch.zeros(n, dtype=torch.bool)
+                verified[keep] = True
+            mean, std, elite_return = refit(mean, std, actions, reward_batches, verified, p)
+            mean_list.append(mean.clone())
+            std_list.append(std.clone())
+            rewards.append(elite_return)
+        return rewards, mean_list, std_list
+
+    def cem(self, *args, **kwargs):
+        bound = self.signature.bind(*args, **kwargs)
+        bound.apply_defaults()
+        p = dict(bound.arguments)
+        wm_state, device = p["wm_state"], p["device"]
+        self.stats = {"decision": len(self.decisions) + 1, "global_step": p["global_step"], "mode": self.mode,
+                      "draft_s": 0.0, "target_s": 0.0, "draft_warm_s": 0.0, "draft_candidates": 0,
+                      "target_candidates": 0}
+        if self.draft is None and self.mode not in ("target", "check"):
+            self.load_draft(device)
+        if self.mode == "check":
+            np_state, torch_state = np.random.get_state(), torch.get_rng_state()
+            result = self.stock_cem(*args, **kwargs)
+            after = np.random.get_state()[1].copy()
+            np.random.set_state(np_state)
+            torch.set_rng_state(torch_state)
+            mine = self.loop("target", p)
+            self.stats["check_mean_max_abs_diff"] = max(float((a - b).abs().max()) for a, b in zip(result[1], mine[1]))
+            self.stats["check_std_max_abs_diff"] = max(float((a - b).abs().max()) for a, b in zip(result[2], mine[2]))
+            self.stats["check_same_random_stream"] = bool((np.random.get_state()[1] == after).all())
+            if wm_state.cache is not None and self.prev is not None:  # the rebuilt context must match the planner's
+                shadow = self.shadow_state(p["world_model"], wm_state, device)
+                k = wm_state.cache.pointer[0]
+                self.stats["check_context_max_abs_diff"] = max(
+                    float((a[:, :, :k].float() - b[:, :, :k].float()).abs().max())
+                    for a, b in zip(wm_state.cache.keys + wm_state.cache.values, shadow.cache.keys + shadow.cache.values))
+                self.stats["check_context_scale"] = float(wm_state.cache.keys[0][:, :, :k].float().abs().mean())
+            print(f"[experiments] spec check: {json.dumps(self.stats)}", flush=True)
+        else:
+            result = self.loop(self.mode, p)
+        self.prev = (wm_state.features.detach().cpu().clone(),
+                     None if wm_state.states is None else wm_state.states.detach().cpu().clone())
+        self.decisions.append(self.stats)
+        tmp = self.trial / "spec.json.tmp"
+        tmp.write_text(json.dumps({"mode": self.mode, "top_m": self.top_m, "target_iters": self.target_iters,
+                                   "draft_dir": os.environ.get("EXPERIMENT_SPEC_DRAFT_DIR"),
+                                   "decisions": self.decisions}, indent=2))
+        tmp.replace(self.trial / "spec.json")
+        return result
+
+
+def apply(trial):
+    """Install the two-model CEM. Call before instrument.py wraps `mpc_utils.cem` and
+    `WorldModel.load_pretrained`, so that its timing wraps this loop and the draft loads through the stock loader."""
+    mode = os.environ.get("EXPERIMENT_SPEC", "")
+    if not mode or mode == "none":
+        return None
+    from app.robo_jepa.mpc import mpc_utils
+    from app.robo_jepa.world_model import WorldModel
+    planner = SpecPlanner(mode, trial, mpc_utils.cem, WorldModel.load_pretrained)
+    mpc_utils.cem = planner.cem
+    print(f"[experiments] spec planner: mode {mode}, top M {planner.top_m}, target iterations {planner.target_iters}",
+          flush=True)
+    return planner
