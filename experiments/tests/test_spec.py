@@ -70,6 +70,18 @@ class SpecPlannerTest(unittest.TestCase):
         self.assertEqual(stats["target_candidates"], 4 * 16)
         self.assertEqual(stats["draft_candidates"], 0)
 
+    def test_chunked_target_scores_the_same_candidates(self):
+        state, goal, kwargs = toy_problem()
+        results = []
+        for chunk in (0, 3):  # 0: the planner's batch (8); 3: uneven chunks across batch boundaries
+            with tempfile.TemporaryDirectory() as tmp:
+                seed()
+                planner = self.planner("target", tmp)
+                planner.chunk = chunk
+                results.append(planner.cem(None, state, goal, step_func=toy_step(), **kwargs))
+        for a, b in zip(results[0][1] + results[0][2], results[1][1] + results[1][2]):
+            self.assertTrue(torch.allclose(a, b, atol=1e-6), (a, b))
+
     def test_check_mode_reports_no_difference(self):
         state, goal, kwargs = toy_problem()
         with tempfile.TemporaryDirectory() as tmp:

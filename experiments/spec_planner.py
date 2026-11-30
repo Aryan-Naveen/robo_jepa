@@ -24,6 +24,7 @@ decision around it; the target's forwards stay under its "predictor" recorder, a
 of candidates each model scored go to `<trial>/spec.json`.
 """
 
+import gc
 import inspect
 import json
 import os
@@ -114,6 +115,9 @@ class SpecPlanner:
         self.signature = inspect.signature(stock_cem)
         self.top_m = int(os.environ.get("EXPERIMENT_SPEC_TOP_M") or 16)
         self.target_iters = int(os.environ.get("EXPERIMENT_SPEC_TARGET_ITERS") or 3)
+        # Candidates per target forward. The default is the planner's batch; a smaller chunk scores the same
+        # candidates in more, smaller forwards (same samples, same order), for GPUs the full batch does not fit.
+        self.chunk = int(os.environ.get("EXPERIMENT_SPEC_CHUNK") or 0)
         self.draft = None
         self.prev = None  # the previous decision's newest real frame and pose: the draft's cache is warmed from it
         self.decisions = []
@@ -197,6 +201,26 @@ class SpecPlanner:
             out = roll(step, base, actions, p["action_repeat"], device, p["use_cache"])
             return p["objective"](goal, out.flatten(3, 5).to(device)).cpu()[:, 0]  # [k, V]
 
+        def score_target(actions):
+            """Target rewards [len(actions), V], in chunks. A chunk that does not fit is halved for the rest of
+            the episode and retried; each candidate's rollout does not depend on the others in its chunk."""
+            out, i = [], 0
+            while i < len(actions):
+                k = min(self.chunk or samples, len(actions) - i)
+                try:
+                    out.append(score(step_func, wm_state.repeat(k), actions[i:i + k]))
+                    i += k
+                    continue
+                except torch.OutOfMemoryError:
+                    if k == 1:
+                        raise
+                # outside the handler, so the failed forward's frames no longer hold its tensors
+                self.chunk = max(1, k // 2)
+                gc.collect()
+                torch.cuda.empty_cache()
+                print(f"[experiments] spec: target chunk of {k} did not fit, continuing with {self.chunk}", flush=True)
+            return torch.cat(out)
+
         rewards, mean_list, std_list = [], [], []
         for it in range(p["cem_steps"]):
             actions = torch.cat([sample_actions(samples, rollout, mean, std, p["maxnorm"], p["translation_only"],
@@ -214,8 +238,7 @@ class SpecPlanner:
                 self.stats["draft_candidates"] += n
                 reward_batches[:, last] = draft_rewards
             if it_mode == "target":
-                reward_batches[:, last] = self.timed("target_s", lambda: torch.cat([
-                    score(step_func, wm_state.repeat(samples), actions[i:i + samples]) for i in range(0, n, samples)]))
+                reward_batches[:, last] = self.timed("target_s", lambda: score_target(actions))
                 self.stats["target_candidates"] += n
             elif it_mode == "cascade":
                 weights = p["view_weights"] or [1.0 / views] * views
@@ -223,9 +246,7 @@ class SpecPlanner:
 
                 def rescore():
                     out = torch.zeros((n, views))
-                    for i in range(0, len(keep), samples):
-                        chunk = keep[i:i + samples]
-                        out[chunk] = score(step_func, wm_state.repeat(len(chunk)), actions[chunk])
+                    out[keep] = score_target(actions[keep])
                     return out
                 target_rewards = self.timed("target_s", rescore)
                 self.stats["target_candidates"] += len(keep)
