@@ -12,7 +12,8 @@ Modes (`EXPERIMENT_SPEC`):
     re-scores only the draft's best `--spec-top-m`, and the elites are the target's best among those. The target
     does M / N of its usual work.
   * `draft_then_target`: the draft alone for the early iterations, the target alone for the last
-    `--spec-target-iters`.
+    `--spec-target-iters`; or, with `--spec-draft-iters`, the draft alone for that many first iterations of every
+    decision and the target for the rest.
   * `draft`: the draft alone (the cheap end of the trade-off).
   * `target`: the target alone, through this file's CEM loop. It must reproduce the stock planner.
   * `shadow`: the target plans alone, as in `target`, and the draft scores the same candidates on the side. Each
@@ -127,6 +128,9 @@ class SpecPlanner:
         self.signature = inspect.signature(stock_cem)
         self.top_m = int(os.environ.get("EXPERIMENT_SPEC_TOP_M") or 16)
         self.target_iters = int(os.environ.get("EXPERIMENT_SPEC_TARGET_ITERS") or 3)
+        # draft_then_target: when set, the draft runs the first `draft_iters` CEM iterations of every decision
+        # (where the population is broad) and the target all later ones, whatever the number of iterations
+        self.draft_iters = int(os.environ.get("EXPERIMENT_SPEC_DRAFT_ITERS") or 0)
         # Candidates per target forward. The default is the planner's batch; a smaller chunk scores the same
         # candidates in more, smaller forwards (same samples, same order), for GPUs the full batch does not fit.
         self.chunk = int(os.environ.get("EXPERIMENT_SPEC_CHUNK") or 0)
@@ -239,7 +243,10 @@ class SpecPlanner:
                                                 p["use_gripper"], p["maxgripper"]) for _ in range(p["num_batches"])])
             it_mode = mode
             if mode == "draft_then_target":
-                it_mode = "target" if it >= p["cem_steps"] - self.target_iters else "draft"
+                if self.draft_iters:
+                    it_mode = "draft" if it < self.draft_iters else "target"
+                else:
+                    it_mode = "target" if it >= p["cem_steps"] - self.target_iters else "draft"
             reward_batches = torch.zeros((n, rollout, views))
             verified = torch.ones(n, dtype=torch.bool)
             last = rollout - 1
@@ -314,6 +321,7 @@ class SpecPlanner:
         self.decisions.append(self.stats)
         tmp = self.trial / "spec.json.tmp"
         tmp.write_text(json.dumps({"mode": self.mode, "top_m": self.top_m, "target_iters": self.target_iters,
+                                   "draft_iters": self.draft_iters,
                                    "draft_dir": os.environ.get("EXPERIMENT_SPEC_DRAFT_DIR"),
                                    "decisions": self.decisions}, indent=2))
         tmp.replace(self.trial / "spec.json")

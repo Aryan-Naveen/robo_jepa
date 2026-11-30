@@ -151,6 +151,16 @@ class SpecPlannerTest(unittest.TestCase):
             stats = json.loads((Path(tmp) / "spec.json").read_text())["decisions"][0]
         self.assertEqual((stats["draft_candidates"], stats["target_candidates"]), (3 * 16, 1 * 16))
 
+    def test_draft_first_iterations(self):
+        state, goal, kwargs = toy_problem()
+        with tempfile.TemporaryDirectory() as tmp:
+            seed()
+            p = self.planner("draft_then_target", tmp)
+            p.draft_iters = 1  # of the toy problem's four CEM iterations
+            p.cem(None, state, goal, step_func=toy_step(), **kwargs)
+            stats = json.loads((Path(tmp) / "spec.json").read_text())["decisions"][0]
+        self.assertEqual((stats["draft_candidates"], stats["target_candidates"]), (1 * 16, 3 * 16))
+
     def test_runner_config(self):
         base = ladder(parser().parse_args(["run", "--output", "/tmp/test-spec", "--samples", "64"]))[0]
         self.assertNotIn("spec", base)  # stock runs are unchanged, so older configs still --resume

@@ -101,6 +101,9 @@ def parser():
     r.add_argument("--spec-top-m", type=positive, default=16, help="--spec cascade: candidates the target re-scores")
     r.add_argument("--spec-target-iters", type=positive, default=3,
                    help="--spec draft_then_target: final CEM iterations run by the target")
+    r.add_argument("--spec-draft-iters", type=positive,
+                   help="--spec draft_then_target: the draft runs this many first CEM iterations of every decision and "
+                        "the target the rest (overrides --spec-target-iters)")
     r.add_argument("--spec-chunk", type=positive,
                    help="--spec: candidates per target forward (default: --batch-size). Smaller chunks score the same "
                         "candidates with less GPU memory")
@@ -208,7 +211,7 @@ def resolve(a):
     if c.pop("attn") == "sage":  # only sage runs record it, so older configs still --resume
         c["attn"] = "sage"
     spec = {k: c.pop(k) for k in ("spec", "draft_size", "spec_top_m", "spec_target_iters")}
-    chunk = c.pop("spec_chunk")
+    chunk, draft_iters = c.pop("spec_chunk"), c.pop("spec_draft_iters")
     if spec["spec"] != "none":  # only spec runs record these, so older configs still --resume
         draft = Path(c["models_dir"]) / f"wm-scaling-{spec['draft_size']}-norms"
         weights = f"cooldown_{spec['draft_size']}_{STEPS[spec['draft_size']]}.pth.tar"
@@ -219,6 +222,8 @@ def resolve(a):
         c.update(spec, draft_dir=str(draft), draft_weights=weights)
         if chunk:  # only chunked runs record it, so earlier spec configs still --resume
             c["spec_chunk"] = chunk
+        if draft_iters:
+            c["spec_draft_iters"] = draft_iters
     c["embodiment_id"] = 3
     c["schema_version"] = 2
     return c
@@ -328,7 +333,8 @@ def run_trial(c, seed):
                EXPERIMENT_SPEC_DRAFT_WEIGHTS=c.get("draft_weights", ""),
                EXPERIMENT_SPEC_TOP_M=str(c.get("spec_top_m", "")),
                EXPERIMENT_SPEC_TARGET_ITERS=str(c.get("spec_target_iters", "")),
-               EXPERIMENT_SPEC_CHUNK=str(c.get("spec_chunk", "")))
+               EXPERIMENT_SPEC_CHUNK=str(c.get("spec_chunk", "")),
+               EXPERIMENT_SPEC_DRAFT_ITERS=str(c.get("spec_draft_iters", "")))
     # Fail before spawning if another experiment owns either port.
     for port in (c["port"], c["master_port"]):
         with socket.socket() as sock:
