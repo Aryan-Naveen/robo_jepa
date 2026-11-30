@@ -82,6 +82,26 @@ class SpecPlannerTest(unittest.TestCase):
         for a, b in zip(results[0][1] + results[0][2], results[1][1] + results[1][2]):
             self.assertTrue(torch.allclose(a, b, atol=1e-6), (a, b))
 
+    def test_shadow_mode_plans_like_target_and_logs_agreement(self):
+        state, goal, kwargs = toy_problem()
+        with tempfile.TemporaryDirectory() as tmp:
+            seed()
+            ref = self.planner("target", tmp).cem(None, state, goal, step_func=toy_step(), **kwargs)
+            ref_stream = np.random.get_state()[1].copy()
+        logs = {}
+        for sign in (1.0, -1.0):  # a draft equal to the target, then one that ranks the other way round
+            with tempfile.TemporaryDirectory() as tmp:
+                seed()
+                mine = self.planner("shadow", tmp, draft_sign=sign).cem(None, state, goal, step_func=toy_step(), **kwargs)
+                logs[sign] = json.loads((Path(tmp) / "spec.json").read_text())["decisions"][0]
+            self.assertTrue((np.random.get_state()[1] == ref_stream).all())
+            for a, b in zip(ref[1] + ref[2], mine[1] + mine[2]):
+                self.assertTrue(torch.allclose(a, b, atol=1e-6), (a, b))
+        self.assertEqual(len(logs[1.0]["shadow"]), kwargs["cem_steps"])
+        self.assertTrue(all(e["recall@4"] == 1.0 and e["spearman"] > 0.999 for e in logs[1.0]["shadow"]))
+        self.assertLess(min(e["spearman"] for e in logs[-1.0]["shadow"]), 0.9)  # a different draft is seen as one
+        self.assertEqual(logs[1.0]["draft_candidates"], logs[1.0]["target_candidates"])
+
     def test_check_mode_reports_no_difference(self):
         state, goal, kwargs = toy_problem()
         with tempfile.TemporaryDirectory() as tmp:

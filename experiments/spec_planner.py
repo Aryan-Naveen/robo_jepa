@@ -15,6 +15,8 @@ Modes (`EXPERIMENT_SPEC`):
     `--spec-target-iters`.
   * `draft`: the draft alone (the cheap end of the trade-off).
   * `target`: the target alone, through this file's CEM loop. It must reproduce the stock planner.
+  * `shadow`: the target plans alone, as in `target`, and the draft scores the same candidates on the side. Each
+    CEM iteration logs how the two rankings agree (Spearman, share of the target's elites in the draft's top M).
   * `check`: runs the stock `cem` and this loop in `target` mode from the same random state at every decision,
     logs the largest difference between their plans, and returns the stock result.
 
@@ -34,7 +36,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-MODES = ("target", "draft", "cascade", "draft_then_target", "check")
+MODES = ("target", "draft", "cascade", "draft_then_target", "shadow", "check")
 
 
 def sample_actions(samples, rollout, mean, std, maxnorm, translation_only, use_gripper, maxgripper):
@@ -78,6 +80,16 @@ def roll(step, base, actions, action_repeat, device, use_cache):
         for _ in range(action_repeat):
             out, history = step(new_action / action_repeat, history, no_grad=True, device=device, use_cache=use_cache,
                                 batch=100)
+    return out
+
+
+def agreement(draft, target, elites, tops=(4, 8, 16, 32)):
+    """How the draft's ranking of one CEM population compares with the target's. Scores [n], higher is better.
+    recall@M: share of the target's `elites` best candidates that are among the draft's best M."""
+    best, order = target.topk(elites).indices, draft.argsort(descending=True)
+    rd, rt = (x.argsort().argsort().float() - (len(x) - 1) / 2 for x in (draft, target))
+    out = {"spearman": float((rd * rt).sum() / (rd.norm() * rt.norm() + 1e-12)), "same_best": bool(order[0] == best[0])}
+    out.update({f"recall@{m}": float(torch.isin(best, order[:m]).float().mean()) for m in tops if m <= len(draft)})
     return out
 
 
@@ -231,15 +243,22 @@ class SpecPlanner:
             reward_batches = torch.zeros((n, rollout, views))
             verified = torch.ones(n, dtype=torch.bool)
             last = rollout - 1
-            if it_mode in ("draft", "cascade"):
+            if it_mode in ("draft", "cascade", "shadow"):
                 draft_rewards = self.timed("draft_s", lambda: torch.cat([
                     score(self.draft.step, draft_base.repeat(samples), actions[i:i + samples])
                     for i in range(0, n, samples)]))
                 self.stats["draft_candidates"] += n
-                reward_batches[:, last] = draft_rewards
-            if it_mode == "target":
+                if it_mode != "shadow":
+                    reward_batches[:, last] = draft_rewards
+            if it_mode in ("target", "shadow"):
                 reward_batches[:, last] = self.timed("target_s", lambda: score_target(actions))
                 self.stats["target_candidates"] += n
+                if it_mode == "shadow":  # the target plans alone; the draft's scores are only compared with its
+                    w = torch.tensor(p["view_weights"] or [1.0 / views] * views)
+                    elites = int(p["cutoff"]) if p["cutoff"] > 1 else max(int(n * (1 - p["cutoff"])), 3)
+                    self.stats.setdefault("shadow", []).append({
+                        "iteration": it, "std_xyz": float(std[:, :3].mean()),
+                        **agreement((draft_rewards * w).sum(1), (reward_batches[:, last] * w).sum(1), elites)})
             elif it_mode == "cascade":
                 weights = p["view_weights"] or [1.0 / views] * views
                 keep = (draft_rewards * torch.tensor(weights)).sum(1).topk(min(self.top_m, n)).indices

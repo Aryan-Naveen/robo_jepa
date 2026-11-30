@@ -15,7 +15,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 QUANT_MODES = ("none", "fp16", "w8a16", "w8a8", "w8a8_fused", "w8a8_fake", "w8a8_smooth")
 INT8_MODES = ("w8a16", "w8a8", "w8a8_fused", "w8a8_fake", "w8a8_smooth")
-SPEC_MODES = ("none", "target", "draft", "cascade", "draft_then_target", "check")
+SPEC_MODES = ("none", "target", "draft", "cascade", "draft_then_target", "shadow", "check")
 STEPS = {"22m": "150k", "50m": "120k", "100m": "150k", "300m": "300k", "1b": "300k", "2b": "450k", "4b": "450k", "8b": "300k"}
 TASKS = ("reach", "object_reach", "obstacle_reach", "push")
 # Presets fill only the options left unset on the command line.
@@ -94,7 +94,8 @@ def parser():
     r.add_argument("--spec", choices=SPEC_MODES, default="none",
                    help="two-model planner (experiments/spec_planner.py): cascade = a draft predictor scores all "
                         "candidates and --model-size re-scores its top --spec-top-m; draft_then_target = draft for "
-                        "the early CEM iterations, --model-size for the last --spec-target-iters; draft = draft "
+                        "the early CEM iterations, --model-size for the last --spec-target-iters; shadow = --model-size "
+                        "plans alone and the draft's ranking of the same candidates is logged; draft = draft "
                         "only; target / check = this loop with --model-size only (must match the stock planner)")
     r.add_argument("--draft-size", choices=STEPS, default="50m", help="--spec: the draft predictor")
     r.add_argument("--spec-top-m", type=positive, default=16, help="--spec cascade: candidates the target re-scores")
