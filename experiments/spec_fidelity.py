@@ -356,7 +356,8 @@ def report(a):
                 agg = {k: mean_ci([m[k] for m in ms]) for k in ms[0]}
                 err = mean_ci([float(p["err_ar"][f"{draft}>{target}"][:, s - 1].mean()) for p in probs])
                 summary["pairs"][f"{draft}>{target}@{s}"] = {**{k: v[0] for k, v in agg.items()}, "latent_err": err[0],
-                                                             "cost_ratio": secs[draft] / secs[target]}
+                                                             "cost_ratio": secs[draft] / secs[target],
+                                                             "ci": {k: v[1] for k, v in agg.items()}}
                 rows.append([draft, f"{secs[draft] / secs[target]:.2f}", f"{err[0]:.3f}",
                              fmt([m["spearman"] for m in ms]), fmt([m["spearman_narrow"] for m in ms]),
                              fmt([m["top1"] for m in ms])]
@@ -401,16 +402,21 @@ def report(a):
                             [["median error"] + [f"{float(err[:, j].median()):.3f}" for j in range(horizon)],
                              ["90th percentile"] + [f"{float(torch.quantile(err[:, j].double(), 0.9)):.3f}"
                                                     for j in range(horizon)]]), ""]
-            rows = []
+            rows, accept = [], []
             for q, tau in zip(qs.tolist(), taus):
                 ok = (err <= tau).float()
-                rows.append([f"{tau:.3f}", f"{q:.0%}"] + [f"{float(ok[:, :k].cumprod(1).sum(1).mean()):.2f} of {k}"
+                accept.append({"tau": tau, "quantile": round(q, 2), "whole": float(ok.cumprod(1)[:, -1].mean()),
+                               **{f"K{k}": float(ok[:, :k].cumprod(1).sum(1).mean()) for k in (2, 4, 8) if k <= horizon}})
+                rows.append([f"{tau:.3f}", f"{q:.0%}"] + [f"{accept[-1][f'K{k}']:.2f} of {k}"
                                                            for k in (2, 4, 8) if k <= horizon]
-                            + [f"{float(ok.cumprod(1)[:, -1].mean()):.0%}"])
+                            + [f"{accept[-1]['whole']:.0%}"])
             lines += ["Frames accepted per candidate in the first round (a batch advances by its minimum):", "",
                       table(["τ", "step-1 frames within τ"] + [f"K = {k}" for k in (2, 4, 8) if k <= horizon]
                             + ["whole rollout accepted"], rows), ""]
-            rows, entry = [], {"tau_quantiles": dict(zip([str(q) for q in qs.tolist()], taus)), "seconds": vsecs}
+            rows, entry = [], {"tau_quantiles": dict(zip([str(q) for q in qs.tolist()], taus)), "seconds": vsecs,
+                               "problems": len(ver), "accept": accept,
+                               "err_median": [float(err[:, j].median()) for j in range(horizon)],
+                               "err_p90": [float(torch.quantile(err[:, j].double(), 0.9)) for j in range(horizon)]}
             for label, key in (("draft only", None), ("1 target pass", "cost"), ("2 target passes", "pass2")):
                 for s_i, s in enumerate(steps):
                     if key is None:
@@ -426,8 +432,9 @@ def report(a):
                         lat = [float(p["verify"][pair]["pass2"]["err_vs_ar"][:, s - 1].mean()) for p in ver]
                     ms = [pair_metrics(c, p["cost"][target][:, s_i], p["actions_xyz"], p["kind"], tops)
                           for c, p in zip(costs, ver)]
-                    entry[f"{label}@{s}"] = {"spearman": mean_ci([m["spearman"] for m in ms])[0],
-                                             "latent_err": mean_ci(lat)[0]}
+                    entry[f"{label}@{s}"] = {"latent_err": mean_ci(lat)[0],
+                                             **{k: mean_ci([m[k] for m in ms])[0] for k in ms[0]},
+                                             "ci": {k: mean_ci([m[k] for m in ms])[1] for k in ms[0]}}
                     rows.append([label, s, f"{mean_ci(lat)[0]:.3f}", fmt([m["spearman"] for m in ms]),
                                  fmt([m["top1"] for m in ms]), fmt([m[f"recall@{ELITES}"] for m in ms]),
                                  fmt([m["regret"] for m in ms])])
@@ -441,6 +448,39 @@ def report(a):
             summary["selfcheck"] = worst
             lines += ["Self-check (a model verifying its own rollout must reproduce it; worst relative error): "
                       + ", ".join(f"{k} {v:.4f}" for k, v in worst.items()), ""]
+    # Stacking: a draft pre-selects and a quantized target re-scores. The reference stays the full-precision target,
+    # so "elites kept" is the share of its top candidates among the ones this combination would hand to CEM.
+    main = targets[0]
+    summary["stacked"] = {}
+    for q in [m for m in models if m.startswith(main + ":")]:
+        for s_i, s in enumerate(steps):
+            rows = []
+            for draft in models:
+                if draft == main or ":" in draft or secs[draft] >= secs[main]:
+                    continue
+                for t in tops:
+                    ms = []
+                    for p in probs:
+                        cd, cq, ct = (p["cost"][m][:, s_i] for m in (draft, q, main))
+                        elites_t = ct.topk(ELITES, largest=False).indices
+                        kept = cd.argsort()[:t]
+                        chosen = kept[cq[kept].topk(min(ELITES, t), largest=False).indices]  # best first
+                        spread = float(ct.median() - ct.min()) + 1e-12
+                        xyz = p["actions_xyz"]
+                        ms.append({"recall": float(torch.isin(elites_t, chosen).float().mean()),
+                                   "plan_shift_cm": float((xyz[chosen, 0].mean(0) - xyz[elites_t, 0].mean(0)).norm()) * 100,
+                                   "regret": float(ct[chosen[0]] - ct.min()) / spread})
+                    cost = (secs[draft] + t / n * secs[q]) / secs[main]
+                    agg = {k: mean_ci([m[k] for m in ms]) for k in ms[0]}
+                    summary["stacked"][f"{draft}>{q}@{s}/M{t}"] = {"cost_ratio": cost, **{k: v[0] for k, v in agg.items()},
+                                                                 "ci": {k: v[1] for k, v in agg.items()}}
+                    rows.append([draft, f"M = {t}", f"{cost:.2f}", fmt([m["recall"] for m in ms]),
+                                 fmt([m["plan_shift_cm"] for m in ms], 1), fmt([m["regret"] for m in ms])])
+            if rows:
+                lines += [f"## Draft pre-selects, {q} re-scores, goal {s} steps ahead", "",
+                          f"Compared with {main} at full precision scoring every candidate.", "",
+                          table(["draft", "quantized target re-scores", f"cost ÷ {main} alone", "elites kept",
+                                 "plan shift, cm", "regret"], rows), ""]
     # Decision rule for the simulator run: cheapest draft and smallest M whose elite recall reaches the bar.
     main, s = targets[0], max(steps)
     options = []

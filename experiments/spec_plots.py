@@ -51,11 +51,12 @@ def end_labels(ax, items, pad):
                 clip_on=False, zorder=5)
 
 
-def reference(ax, y, text):
-    """A reference level with its meaning written under the line, on a white patch so data stays readable."""
+def reference(ax, y, text, below=True):
+    """A reference level with its meaning written beside the line, on a white patch so data stays readable."""
     ax.axhline(y, color=MUTED, linewidth=1.0, zorder=1)
-    ax.annotate(text, (ax.get_xlim()[0], y), xytext=(4, -4), textcoords="offset points", color=MUTED, fontsize=7.5,
-                va="top", bbox=dict(facecolor="white", edgecolor="none", pad=1.0, alpha=0.85), zorder=2)
+    ax.annotate(text, (ax.get_xlim()[0], y), xytext=(4, -4 if below else 3), textcoords="offset points", color=MUTED,
+                fontsize=7.5, va="top" if below else "bottom",
+                bbox=dict(facecolor="white", edgecolor="none", pad=1.0, alpha=0.85), zorder=2)
 
 
 def cost_figure(cost, out, stat="_min"):
@@ -123,10 +124,15 @@ def speedup_figure(cost, out, target="1b", stat="_min", k=4):
 def fidelity_figure(summary, out, target="1b", candidates=64, bar=0.9):
     """Candidate-level speculation: elites kept against cost, one line per draft, one point per M."""
     steps = sorted({int(k.rsplit("@", 1)[1]) for k in summary["pairs"]})
-    fig, axes = plt.subplots(1, len(steps), figsize=(7.0, 2.9), sharey=True)
+    fig, axes = plt.subplots(1, len(steps), figsize=(7.0, 3.0), sharey=True)
     axes = [axes] if len(steps) == 1 else list(axes)
+    # where each series is named: beside its first point, on the side that is free of the other lines
+    name_at = {"22m": dict(xytext=(-7, 0), ha="right", va="center"), "50m": dict(xytext=(2, -9), ha="center", va="top"),
+               "100m": dict(xytext=(8, -1), ha="left", va="center")}
     for ax, s in zip(axes, steps):
-        labels = []
+        ax.set_ylim(0, 1.05)
+        ax.set_xlim(0, 1.0)
+        reference(ax, bar, f"decision bar: {bar:.0%} kept", below=False)
         for draft, color in zip(("22m", "50m", "100m"), CATEGORICAL):
             e = summary["pairs"].get(f"{draft}>{target}@{s}")
             if not e:
@@ -135,20 +141,16 @@ def fidelity_figure(summary, out, target="1b", candidates=64, bar=0.9):
             xs = [e["cost_ratio"] + m / candidates for m in ms]
             ys = [e[f"recall@{m}"] for m in ms]
             ax.plot(xs, ys, color=color, marker="o", markeredgecolor="white", markeredgewidth=1.0,
-                    label=f"{LABEL[draft]} draft")
-            labels.append((xs[-1], ys[-1], LABEL[draft], color))
-            if draft == "50m":
-                for x, y, m in zip(xs, ys, ms):
-                    ax.annotate(f"M={m}", (x, y), xytext=(0, 7), textcoords="offset points", ha="center",
-                                fontsize=7, color=MUTED)
+                    label=f"{LABEL[draft]} draft", zorder=4)
+            ax.annotate(LABEL[draft], (xs[0], ys[0]), textcoords="offset points", fontsize=8, color=INK, **name_at[draft])
+            if draft == "100m":  # the rightmost line: the space to its lower right is empty
+                for x, y, m in list(zip(xs, ys, ms))[1:]:
+                    ax.annotate(f"M = {m}", (x, y), xytext=(7, -8), textcoords="offset points", ha="left", va="center",
+                                fontsize=7.5, color=MUTED)
         ax.set_title(f"Goal {s} steps ahead")
         ax.set_xlabel(f"planning cost ÷ {LABEL[target]} alone")
-        ax.set_ylim(0, 1.05)
-        ax.set_xlim(0, max(1.0, ax.get_xlim()[1]))
-        reference(ax, bar, f"decision bar: {bar:.0%} of elites kept")
-        end_labels(ax, labels, 0.03)
-    axes[0].set_ylabel(f"share of {LABEL[target]}'s top-4 kept by the draft")
-    axes[0].legend(loc="upper left", bbox_to_anchor=(0.0, -0.22), ncols=3, columnspacing=1.0, handlelength=1.2)
+    axes[0].set_ylabel(f"share of {LABEL[target]}'s top 4 kept")
+    axes[0].legend(loc="upper left", bbox_to_anchor=(0.0, -0.2), ncols=3, columnspacing=1.2, handlelength=1.8)
     fig.savefig(out / "fidelity_frontier.pdf")
     fig.savefig(out / "fidelity_frontier.png", dpi=200)
     plt.close(fig)

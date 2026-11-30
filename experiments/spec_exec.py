@@ -156,9 +156,14 @@ def report(a):
         runs = [p["runs"][name] for p in probs]
         rel = [p["target_s"] / r["seconds"] for p, r in zip(probs, runs)]
         k, tau = name.split("/")
-        summary[name] = {"speedup": mean_ci(rel)[0], "accepted": sum(r["accepted"] for r in runs) / sum(r["drafted"] for r in runs),
+        summary[name] = {"speedup": mean_ci(rel)[0], "speedup_ci": mean_ci(rel)[1],
+                         "accepted": sum(r["accepted"] for r in runs) / sum(r["drafted"] for r in runs),
+                         "accepted_per_sample": mean_ci([r["sample_accept_frac"] for r in runs])[0],
+                         "rounds": mean_ci([r["rounds"] for r in runs])[0] / (cfg["candidates"] / cfg["batch_size"]),
+                         "verify_share": mean_ci([r["verify_s"] / r["seconds"] for r in runs])[0],
                          "final_err": mean_ci([r["final_err"] for r in runs])[0],
-                         "spearman": mean_ci([r["spearman"][-1] for r in runs])[0]}
+                         "spearman": mean_ci([r["spearman"][-1] for r in runs])[0],
+                         "spearman_ci": mean_ci([r["spearman"][-1] for r in runs])[1]}
         rows.append([k[1:], tau if tau in ("always", "never") else f"{tau} ({cfg['taus_resolved'][tau]:.3f})",
                      f"{summary[name]['accepted']:.0%}", f"{mean_ci([r['sample_accept_frac'] for r in runs])[0]:.0%}",
                      f"{mean_ci([r['rounds'] for r in runs])[0] / (cfg['candidates'] / cfg['batch_size']):.1f}",
@@ -169,6 +174,11 @@ def report(a):
     lines += [table(["K", "τ", "frames accepted (batch)", "frames accepted (per sample)", "verify rounds per rollout",
                      "speedup over target", "time: draft / verify / rebuild", "final-frame error vs target",
                      f"Spearman at step {steps[-1]}"], rows), ""]
+    summary = {"problems": len(probs), "target_s": mean_ci([p["target_s"] for p in probs])[0],
+               "draft_s": mean_ci([p["draft_s"] for p in probs])[0],
+               "draft_final_err": mean_ci([p["draft_final_err"] for p in probs])[0],
+               "never_err": [p["runs"]["K1/never"]["final_err"] for p in probs if "K1/never" in p["runs"]],
+               "taus": cfg["taus_resolved"], "runs": summary}
     (a.dir / "summary.json").write_text(json.dumps(summary, indent=2))
     (a.dir / "README.md").write_text("\n".join(lines))
     print("\n".join(lines))
