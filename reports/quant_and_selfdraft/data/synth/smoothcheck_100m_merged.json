@@ -1,0 +1,307 @@
+{
+ "size": "100m",
+ "global_ratio": 0.5214350819587708,
+ "rows": [
+  {
+   "layer": "predictor_blocks.0.attn.qkv",
+   "unsmoothed": 4.098605155944824,
+   "droid": 1.4204587936401367,
+   "synth": 3.0717923641204834,
+   "synth_rescaled": 3.0717923641204834
+  },
+  {
+   "layer": "predictor_blocks.0.attn.proj",
+   "unsmoothed": 4.44444465637207,
+   "droid": 1.7434736490249634,
+   "synth": 4.082400798797607,
+   "synth_rescaled": 4.082400798797607
+  },
+  {
+   "layer": "predictor_blocks.0.mlp.fc1",
+   "unsmoothed": 5.371579170227051,
+   "droid": 2.5008864402770996,
+   "synth": 3.1458048820495605,
+   "synth_rescaled": 3.1458048820495605
+  },
+  {
+   "layer": "predictor_blocks.1.attn.qkv",
+   "unsmoothed": 4.233603477478027,
+   "droid": 1.369842290878296,
+   "synth": 2.1437628269195557,
+   "synth_rescaled": 2.1437628269195557
+  },
+  {
+   "layer": "predictor_blocks.1.attn.proj",
+   "unsmoothed": 2.6624202728271484,
+   "droid": 1.5960361957550049,
+   "synth": 3.50514817237854,
+   "synth_rescaled": 3.5051488876342773
+  },
+  {
+   "layer": "predictor_blocks.1.mlp.fc1",
+   "unsmoothed": 3.738922357559204,
+   "droid": 1.607543706893921,
+   "synth": 2.293128728866577,
+   "synth_rescaled": 2.293128252029419
+  },
+  {
+   "layer": "predictor_blocks.2.attn.qkv",
+   "unsmoothed": 3.3550801277160645,
+   "droid": 1.3706181049346924,
+   "synth": 2.0049614906311035,
+   "synth_rescaled": 2.0049612522125244
+  },
+  {
+   "layer": "predictor_blocks.2.attn.proj",
+   "unsmoothed": 2.144144058227539,
+   "droid": 1.486229658126831,
+   "synth": 3.071805238723755,
+   "synth_rescaled": 3.0718047618865967
+  },
+  {
+   "layer": "predictor_blocks.2.mlp.fc1",
+   "unsmoothed": 3.02197003364563,
+   "droid": 1.459457516670227,
+   "synth": 2.1366701126098633,
+   "synth_rescaled": 2.136669874191284
+  },
+  {
+   "layer": "predictor_blocks.3.attn.qkv",
+   "unsmoothed": 3.6040656566619873,
+   "droid": 1.7585034370422363,
+   "synth": 1.9174420833587646,
+   "synth_rescaled": 1.917441964149475
+  },
+  {
+   "layer": "predictor_blocks.3.attn.proj",
+   "unsmoothed": 2.1518986225128174,
+   "droid": 1.4359720945358276,
+   "synth": 2.330983877182007,
+   "synth_rescaled": 2.330984115600586
+  },
+  {
+   "layer": "predictor_blocks.3.mlp.fc1",
+   "unsmoothed": 2.9732606410980225,
+   "droid": 1.4918551445007324,
+   "synth": 2.1092069149017334,
+   "synth_rescaled": 2.1092073917388916
+  },
+  {
+   "layer": "predictor_blocks.4.attn.qkv",
+   "unsmoothed": 3.4295096397399902,
+   "droid": 1.2278693914413452,
+   "synth": 1.9607429504394531,
+   "synth_rescaled": 1.9607431888580322
+  },
+  {
+   "layer": "predictor_blocks.4.attn.proj",
+   "unsmoothed": 3.2985074520111084,
+   "droid": 1.7759393453598022,
+   "synth": 2.797809600830078,
+   "synth_rescaled": 2.7978100776672363
+  },
+  {
+   "layer": "predictor_blocks.4.mlp.fc1",
+   "unsmoothed": 2.9236507415771484,
+   "droid": 1.290208339691162,
+   "synth": 1.74235999584198,
+   "synth_rescaled": 1.7423601150512695
+  },
+  {
+   "layer": "predictor_blocks.5.attn.qkv",
+   "unsmoothed": 3.4366235733032227,
+   "droid": 1.2367591857910156,
+   "synth": 1.7915630340576172,
+   "synth_rescaled": 1.7915633916854858
+  },
+  {
+   "layer": "predictor_blocks.5.attn.proj",
+   "unsmoothed": 2.3333332538604736,
+   "droid": 1.4026775360107422,
+   "synth": 2.2549057006835938,
+   "synth_rescaled": 2.2549054622650146
+  },
+  {
+   "layer": "predictor_blocks.5.mlp.fc1",
+   "unsmoothed": 3.192025899887085,
+   "droid": 1.2569067478179932,
+   "synth": 1.7644507884979248,
+   "synth_rescaled": 1.7644509077072144
+  },
+  {
+   "layer": "predictor_blocks.6.attn.qkv",
+   "unsmoothed": 3.358438014984131,
+   "droid": 1.3422095775604248,
+   "synth": 1.909727692604065,
+   "synth_rescaled": 1.9097274541854858
+  },
+  {
+   "layer": "predictor_blocks.6.attn.proj",
+   "unsmoothed": 1.955156922340393,
+   "droid": 1.2413060665130615,
+   "synth": 1.8249212503433228,
+   "synth_rescaled": 1.8249212503433228
+  },
+  {
+   "layer": "predictor_blocks.6.mlp.fc1",
+   "unsmoothed": 3.0918118953704834,
+   "droid": 2.1928210258483887,
+   "synth": 1.9159728288650513,
+   "synth_rescaled": 1.9159730672836304
+  },
+  {
+   "layer": "predictor_blocks.7.attn.qkv",
+   "unsmoothed": 2.9078500270843506,
+   "droid": 1.3939069509506226,
+   "synth": 1.6327826976776123,
+   "synth_rescaled": 1.6327824592590332
+  },
+  {
+   "layer": "predictor_blocks.7.attn.proj",
+   "unsmoothed": 2.6779661178588867,
+   "droid": 1.412428379058838,
+   "synth": 3.0270025730133057,
+   "synth_rescaled": 3.0270028114318848
+  },
+  {
+   "layer": "predictor_blocks.7.mlp.fc1",
+   "unsmoothed": 2.7237355709075928,
+   "droid": 1.2491321563720703,
+   "synth": 1.7536104917526245,
+   "synth_rescaled": 1.753610610961914
+  },
+  {
+   "layer": "predictor_blocks.8.attn.qkv",
+   "unsmoothed": 2.6802902221679688,
+   "droid": 1.3811752796173096,
+   "synth": 1.843491792678833,
+   "synth_rescaled": 1.8434919118881226
+  },
+  {
+   "layer": "predictor_blocks.8.attn.proj",
+   "unsmoothed": 1.8121546506881714,
+   "droid": 1.4205929040908813,
+   "synth": 2.7028255462646484,
+   "synth_rescaled": 2.7028255462646484
+  },
+  {
+   "layer": "predictor_blocks.8.mlp.fc1",
+   "unsmoothed": 2.6173336505889893,
+   "droid": 1.2999112606048584,
+   "synth": 1.7917687892913818,
+   "synth_rescaled": 1.7917685508728027
+  },
+  {
+   "layer": "predictor_blocks.9.attn.qkv",
+   "unsmoothed": 2.1618759632110596,
+   "droid": 1.2472667694091797,
+   "synth": 1.8302416801452637,
+   "synth_rescaled": 1.8302416801452637
+  },
+  {
+   "layer": "predictor_blocks.9.attn.proj",
+   "unsmoothed": 2.560669422149658,
+   "droid": 1.5719808340072632,
+   "synth": 3.3903896808624268,
+   "synth_rescaled": 3.390389919281006
+  },
+  {
+   "layer": "predictor_blocks.9.mlp.fc1",
+   "unsmoothed": 2.3815064430236816,
+   "droid": 1.2178583145141602,
+   "synth": 1.7053097486495972,
+   "synth_rescaled": 1.7053098678588867
+  },
+  {
+   "layer": "predictor_blocks.10.attn.qkv",
+   "unsmoothed": 2.5720415115356445,
+   "droid": 1.29012930393219,
+   "synth": 1.8723337650299072,
+   "synth_rescaled": 1.8723337650299072
+  },
+  {
+   "layer": "predictor_blocks.10.attn.proj",
+   "unsmoothed": 2.1159420013427734,
+   "droid": 1.3655421733856201,
+   "synth": 2.4464058876037598,
+   "synth_rescaled": 2.4464058876037598
+  },
+  {
+   "layer": "predictor_blocks.10.mlp.fc1",
+   "unsmoothed": 2.3942220211029053,
+   "droid": 1.352366328239441,
+   "synth": 1.7381503582000732,
+   "synth_rescaled": 1.7381504774093628
+  },
+  {
+   "layer": "predictor_blocks.11.attn.qkv",
+   "unsmoothed": 2.553288221359253,
+   "droid": 2.0848350524902344,
+   "synth": 2.2550275325775146,
+   "synth_rescaled": 2.2550275325775146
+  },
+  {
+   "layer": "predictor_blocks.11.attn.proj",
+   "unsmoothed": 2.078125,
+   "droid": 1.3256226778030396,
+   "synth": 2.3461899757385254,
+   "synth_rescaled": 2.3461897373199463
+  },
+  {
+   "layer": "predictor_blocks.11.mlp.fc1",
+   "unsmoothed": 2.4043731689453125,
+   "droid": 1.2520391941070557,
+   "synth": 2.0185930728912354,
+   "synth_rescaled": 2.0185930728912354
+  },
+  {
+   "layer": "predictor_blocks.12.attn.qkv",
+   "unsmoothed": 2.5811502933502197,
+   "droid": 1.2328847646713257,
+   "synth": 1.9027223587036133,
+   "synth_rescaled": 1.9027222394943237
+  },
+  {
+   "layer": "predictor_blocks.12.attn.proj",
+   "unsmoothed": 2.7911109924316406,
+   "droid": 1.3718242645263672,
+   "synth": 2.463923931121826,
+   "synth_rescaled": 2.4639241695404053
+  },
+  {
+   "layer": "predictor_blocks.12.mlp.fc1",
+   "unsmoothed": 2.3706259727478027,
+   "droid": 1.325809359550476,
+   "synth": 1.9845590591430664,
+   "synth_rescaled": 1.984559178352356
+  },
+  {
+   "layer": "predictor_blocks.13.attn.qkv",
+   "unsmoothed": 2.4267210960388184,
+   "droid": 1.1965672969818115,
+   "synth": 1.9318442344665527,
+   "synth_rescaled": 1.931843876838684
+  },
+  {
+   "layer": "predictor_blocks.13.attn.proj",
+   "unsmoothed": 3.0539419651031494,
+   "droid": 1.2960880994796753,
+   "synth": 2.5685932636260986,
+   "synth_rescaled": 2.5685935020446777
+  },
+  {
+   "layer": "predictor_blocks.13.mlp.fc1",
+   "unsmoothed": 2.6438751220703125,
+   "droid": 1.8297113180160522,
+   "synth": 2.2033803462982178,
+   "synth_rescaled": 2.2033803462982178
+  },
+  {
+   "layer": "predictor_proj",
+   "unsmoothed": 2.535569429397583,
+   "droid": 1.224005103111267,
+   "synth": 2.183436632156372,
+   "synth_rescaled": 2.183436632156372
+  }
+ ]
+}

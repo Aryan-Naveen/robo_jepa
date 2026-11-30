@@ -1,0 +1,117 @@
+{
+ "size": "300m",
+ "depth": 24,
+ "population": "converged",
+ "candidates": 128,
+ "elites": 32,
+ "rows": [
+  {
+   "k": 2,
+   "spearman": -0.36951225996017456,
+   "spearman_own_goal": 0.6842612028121948,
+   "elite_keep": 0.125,
+   "best_rank": 119,
+   "offset_vs_goal": 0.6871955990791321,
+   "cascade_cost": 0.3333333333333333
+  },
+  {
+   "k": 4,
+   "spearman": -0.04393083229660988,
+   "spearman_own_goal": 0.40877360105514526,
+   "elite_keep": 0.15625,
+   "best_rank": 115,
+   "offset_vs_goal": 0.8234666585922241,
+   "cascade_cost": 0.41666666666666663
+  },
+  {
+   "k": 6,
+   "spearman": 0.021951109170913696,
+   "spearman_own_goal": 0.4911303222179413,
+   "elite_keep": 0.375,
+   "best_rank": 69,
+   "offset_vs_goal": 0.8214150667190552,
+   "cascade_cost": 0.5
+  },
+  {
+   "k": 8,
+   "spearman": -0.2834245264530182,
+   "spearman_own_goal": 0.7282034754753113,
+   "elite_keep": 0.09375,
+   "best_rank": 117,
+   "offset_vs_goal": 0.8379384279251099,
+   "cascade_cost": 0.5833333333333333
+  },
+  {
+   "k": 10,
+   "spearman": -0.33024516701698303,
+   "spearman_own_goal": 0.9238864779472351,
+   "elite_keep": 0.125,
+   "best_rank": 127,
+   "offset_vs_goal": 0.7171744108200073,
+   "cascade_cost": 0.6666666666666667
+  },
+  {
+   "k": 12,
+   "spearman": -0.024262957274913788,
+   "spearman_own_goal": 0.8086031079292297,
+   "elite_keep": 0.28125,
+   "best_rank": 86,
+   "offset_vs_goal": 0.7657759785652161,
+   "cascade_cost": 0.75
+  },
+  {
+   "k": 14,
+   "spearman": -0.047186873853206635,
+   "spearman_own_goal": 0.8330663442611694,
+   "elite_keep": 0.3125,
+   "best_rank": 124,
+   "offset_vs_goal": 0.7533336877822876,
+   "cascade_cost": 0.8333333333333334
+  },
+  {
+   "k": 16,
+   "spearman": 0.0732695534825325,
+   "spearman_own_goal": 0.8129807710647583,
+   "elite_keep": 0.25,
+   "best_rank": 106,
+   "offset_vs_goal": 0.7065317034721375,
+   "cascade_cost": 0.9166666666666666
+  },
+  {
+   "k": 18,
+   "spearman": -0.23312467336654663,
+   "spearman_own_goal": 0.9022558331489563,
+   "elite_keep": 0.15625,
+   "best_rank": 115,
+   "offset_vs_goal": 0.6863508820533752,
+   "cascade_cost": 1.0
+  },
+  {
+   "k": 20,
+   "spearman": 0.01157640665769577,
+   "spearman_own_goal": 0.8983989357948303,
+   "elite_keep": 0.34375,
+   "best_rank": 127,
+   "offset_vs_goal": 0.5545979142189026,
+   "cascade_cost": 1.0833333333333335
+  },
+  {
+   "k": 22,
+   "spearman": -0.1701153814792633,
+   "spearman_own_goal": 0.8380162119865417,
+   "elite_keep": 0.09375,
+   "best_rank": 67,
+   "offset_vs_goal": 0.4497579336166382,
+   "cascade_cost": 1.1666666666666665
+  },
+  {
+   "k": 23,
+   "spearman": 0.390685111284256,
+   "spearman_own_goal": 0.9567273259162903,
+   "elite_keep": 0.4375,
+   "best_rank": 126,
+   "offset_vs_goal": 0.3492877185344696,
+   "cascade_cost": 1.2083333333333335
+  }
+ ]
+}

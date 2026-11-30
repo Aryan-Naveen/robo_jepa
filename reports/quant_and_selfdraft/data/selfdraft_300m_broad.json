@@ -1,0 +1,93 @@
+{
+ "size": "300m",
+ "depth": 24,
+ "population": "broad",
+ "candidates": 64,
+ "elites": 16,
+ "rows": [
+  {
+   "k": 2,
+   "spearman": 0.2621794641017914,
+   "elite_keep": 0.4375,
+   "best_rank": 0,
+   "cascade_cost": 0.3333333333333333
+  },
+  {
+   "k": 4,
+   "spearman": 0.2967490553855896,
+   "elite_keep": 0.5,
+   "best_rank": 0,
+   "cascade_cost": 0.41666666666666663
+  },
+  {
+   "k": 6,
+   "spearman": 0.3938186466693878,
+   "elite_keep": 0.5,
+   "best_rank": 0,
+   "cascade_cost": 0.5
+  },
+  {
+   "k": 8,
+   "spearman": 0.3842948377132416,
+   "elite_keep": 0.625,
+   "best_rank": 0,
+   "cascade_cost": 0.5833333333333333
+  },
+  {
+   "k": 10,
+   "spearman": 0.752564013004303,
+   "elite_keep": 0.75,
+   "best_rank": 0,
+   "cascade_cost": 0.6666666666666667
+  },
+  {
+   "k": 12,
+   "spearman": 0.7969779372215271,
+   "elite_keep": 0.625,
+   "best_rank": 0,
+   "cascade_cost": 0.75
+  },
+  {
+   "k": 14,
+   "spearman": 0.6197801828384399,
+   "elite_keep": 0.5,
+   "best_rank": 0,
+   "cascade_cost": 0.8333333333333334
+  },
+  {
+   "k": 16,
+   "spearman": 0.7406592965126038,
+   "elite_keep": 0.6875,
+   "best_rank": 0,
+   "cascade_cost": 0.9166666666666666
+  },
+  {
+   "k": 18,
+   "spearman": 0.802976131439209,
+   "elite_keep": 0.6875,
+   "best_rank": 0,
+   "cascade_cost": 1.0
+  },
+  {
+   "k": 20,
+   "spearman": 0.8299449682235718,
+   "elite_keep": 0.625,
+   "best_rank": 0,
+   "cascade_cost": 1.0833333333333335
+  },
+  {
+   "k": 22,
+   "spearman": 0.5341574549674988,
+   "elite_keep": 0.4375,
+   "best_rank": 0,
+   "cascade_cost": 1.1666666666666665
+  },
+  {
+   "k": 23,
+   "spearman": 0.8168955445289612,
+   "elite_keep": 0.75,
+   "best_rank": 0,
+   "cascade_cost": 1.2083333333333335
+  }
+ ]
+}

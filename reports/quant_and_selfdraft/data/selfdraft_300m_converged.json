@@ -1,0 +1,93 @@
+{
+ "size": "300m",
+ "depth": 24,
+ "population": "converged",
+ "candidates": 64,
+ "elites": 16,
+ "rows": [
+  {
+   "k": 2,
+   "spearman": 0.622481644153595,
+   "elite_keep": 0.5625,
+   "best_rank": 2,
+   "cascade_cost": 0.3333333333333333
+  },
+  {
+   "k": 4,
+   "spearman": 0.28456956148147583,
+   "elite_keep": 0.375,
+   "best_rank": 2,
+   "cascade_cost": 0.41666666666666663
+  },
+  {
+   "k": 6,
+   "spearman": 0.3951922655105591,
+   "elite_keep": 0.375,
+   "best_rank": 2,
+   "cascade_cost": 0.5
+  },
+  {
+   "k": 8,
+   "spearman": 0.6773350834846497,
+   "elite_keep": 0.4375,
+   "best_rank": 2,
+   "cascade_cost": 0.5833333333333333
+  },
+  {
+   "k": 10,
+   "spearman": 0.9076464176177979,
+   "elite_keep": 0.875,
+   "best_rank": 2,
+   "cascade_cost": 0.6666666666666667
+  },
+  {
+   "k": 12,
+   "spearman": 0.8336995840072632,
+   "elite_keep": 0.8125,
+   "best_rank": 2,
+   "cascade_cost": 0.75
+  },
+  {
+   "k": 14,
+   "spearman": 0.8568680286407471,
+   "elite_keep": 0.6875,
+   "best_rank": 3,
+   "cascade_cost": 0.8333333333333334
+  },
+  {
+   "k": 16,
+   "spearman": 0.8346152901649475,
+   "elite_keep": 0.6875,
+   "best_rank": 0,
+   "cascade_cost": 0.9166666666666666
+  },
+  {
+   "k": 18,
+   "spearman": 0.8994504809379578,
+   "elite_keep": 0.875,
+   "best_rank": 3,
+   "cascade_cost": 1.0
+  },
+  {
+   "k": 20,
+   "spearman": 0.9004577994346619,
+   "elite_keep": 0.8125,
+   "best_rank": 0,
+   "cascade_cost": 1.0833333333333335
+  },
+  {
+   "k": 22,
+   "spearman": 0.810668408870697,
+   "elite_keep": 0.6875,
+   "best_rank": 1,
+   "cascade_cost": 1.1666666666666665
+  },
+  {
+   "k": 23,
+   "spearman": 0.9536171555519104,
+   "elite_keep": 0.9375,
+   "best_rank": 0,
+   "cascade_cost": 1.2083333333333335
+  }
+ ]
+}

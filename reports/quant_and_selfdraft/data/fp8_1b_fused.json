@@ -1,0 +1,23 @@
+{
+ "size": "1b",
+ "n_linears": 202,
+ "fp16": {
+  "step_ms": 249.007395200897,
+  "rollout_ms": 1245.036976004485,
+  "peak_mem_mb": 17386.75390625,
+  "rollout_mem_mb": 567.34814453125,
+  "kv_cache_mb": 6020.0
+ },
+ "fp8": {
+  "step_ms": 232.5329001992941,
+  "rollout_ms": 1162.6645009964705,
+  "peak_mem_mb": 20672.98388671875,
+  "rollout_mem_mb": 579.28857421875,
+  "kv_cache_mb": 6020.0
+ },
+ "speedup": 1.0708480175815265,
+ "rel_err_vs_fp16": 0.18752087652683258,
+ "fast_accum": false,
+ "static_scale": false,
+ "fused": true
+}
