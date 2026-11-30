@@ -51,11 +51,17 @@ def end_labels(ax, items, pad):
                 clip_on=False, zorder=5)
 
 
-def reference(ax, y, text, below=True):
-    """A reference level with its meaning written beside the line, on a white patch so data stays readable."""
-    ax.axhline(y, color=MUTED, linewidth=1.0, zorder=1)
-    ax.annotate(text, (ax.get_xlim()[0], y), xytext=(4, -4 if below else 3), textcoords="offset points", color=MUTED,
-                fontsize=7.5, va="top" if below else "bottom",
+def reference(ax, y, text, below=True, right=False):
+    """A reference level with its meaning written beside the line, on a white patch so data stays readable.
+    `y` may be a (low, high) pair, drawn as a band."""
+    lo, hi = (y, y) if isinstance(y, (int, float)) else y
+    if hi > lo:
+        ax.axhspan(lo, hi, color=MUTED, alpha=0.3, linewidth=0, zorder=1)
+    else:
+        ax.axhline(lo, color=MUTED, linewidth=1.0, zorder=1)
+    ax.annotate(text, (ax.get_xlim()[1 if right else 0], lo if below else hi),
+                xytext=(-4 if right else 4, -4 if below else 3), textcoords="offset points", color=MUTED,
+                fontsize=7.5, va="top" if below else "bottom", ha="right" if right else "left",
                 bbox=dict(facecolor="white", edgecolor="none", pad=1.0, alpha=0.85), zorder=2)
 
 
@@ -159,24 +165,25 @@ def fidelity_figure(summary, out, target="1b", candidates=64, bar=0.9):
 def sim_agreement_figure(sim, out, target="1b", min_n=6, fidelity=None):
     """Inside the simulator: how a draft's ranking of a CEM population agrees with the target's, by CEM iteration.
     Reads the per-iteration records that `--spec shadow` runs write to <trial>/spec.json. With the fidelity
-    summary, the smallest draft's level on the DROID clips is drawn for comparison."""
-    series = {}
+    summary, the same drafts' levels on the DROID clips are drawn for comparison."""
+    rows = {}  # a run that logs several drafts names the draft in each record, older runs in their directory
     for d in sorted(sim.glob(f"shadow_*_{target}_*")):
-        rows = [dict(e) for f in sorted(d.glob("s*/trial_*/spec.json"))
-                for x in json.loads(f.read_text())["decisions"] for e in x.get("shadow", [])]
-        by_it = {}
-        for r in rows:
-            by_it.setdefault(r["iteration"], []).append(r)
+        for f in sorted(d.glob("s*/trial_*/spec.json")):
+            for x in json.loads(f.read_text())["decisions"]:
+                for e in x.get("shadow", []):
+                    rows.setdefault(e.get("draft") or d.name.split("_")[1], {}).setdefault(e["iteration"], []).append(e)
+    series = {}
+    for draft, by_it in rows.items():
         its = [i for i in sorted(by_it) if len(by_it[i]) >= min_n]
         if its:
-            series[d.name.split("_")[1]] = (its, by_it)
+            series[draft] = (its, by_it)
     if not series:
         return False
     colors = dict(zip(("22m", "50m", "100m"), CATEGORICAL))  # the same color per draft as in the frontier figure
     panels = (("spearman", "Rank correlation with 1B", (-0.2, 1.05), 0.0, "a random ranking"),
               ("recall@32", "1B's elites inside the draft's best 32", (0.0, 1.05), 0.5, "a random half"))
-    first = next(d for d in ORDER if d in series)
-    droid = (fidelity or {}).get("pairs", {}).get(f"{first}>{target}@10")
+    shown = [d for d in ORDER if d in series and d in colors]
+    droid = [e for e in ((fidelity or {}).get("pairs", {}).get(f"{d}>{target}@10") for d in shown) if e]
     fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.9))
     fig.subplots_adjust(wspace=0.28)
     for ax, (key, title, ylim, chance, chance_label) in zip(axes, panels):
@@ -184,9 +191,11 @@ def sim_agreement_figure(sim, out, target="1b", min_n=6, fidelity=None):
         ax.set_xlim(0.5, 11.7)
         reference(ax, chance, chance_label, below=True)
         if droid:
-            reference(ax, droid[key], f"{LABEL[first]} draft on the DROID clips", below=True)
+            levels = [e[key] for e in droid]
+            reference(ax, (min(levels), max(levels)),
+                      "on the DROID clips", below=True, right=True)
         labels = []
-        for draft in [d for d in ORDER if d in series and d in colors]:
+        for draft in shown:
             its, by_it = series[draft]
             ys = [sum(r[key] for r in by_it[i]) / len(by_it[i]) for i in its]
             xs = [i + 1 for i in its]

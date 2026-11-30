@@ -102,6 +102,24 @@ class SpecPlannerTest(unittest.TestCase):
         self.assertLess(min(e["spearman"] for e in logs[-1.0]["shadow"]), 0.9)  # a different draft is seen as one
         self.assertEqual(logs[1.0]["draft_candidates"], logs[1.0]["target_candidates"])
 
+    def test_shadow_mode_logs_further_drafts_without_changing_the_plan(self):
+        state, goal, kwargs = toy_problem()
+        runs = {}
+        for extra in (False, True):
+            with tempfile.TemporaryDirectory() as tmp:
+                seed()
+                planner = self.planner("shadow", tmp)
+                if extra:
+                    planner.extra = {"reversed": SimpleNamespace(step=toy_step(-1.0))}
+                plan = planner.cem(None, state, goal, step_func=toy_step(), **kwargs)
+                runs[extra] = plan, json.loads((Path(tmp) / "spec.json").read_text())["decisions"][0]["shadow"]
+        for a, b in zip(runs[False][0][1] + runs[False][0][2], runs[True][0][1] + runs[True][0][2]):
+            self.assertTrue(torch.allclose(a, b, atol=1e-6), (a, b))
+        rows = runs[True][1]
+        self.assertEqual([r["draft"] for r in rows], ["draft", "reversed"] * kwargs["cem_steps"])
+        self.assertEqual([r for r in rows if r["draft"] == "draft"], runs[False][1])
+        self.assertLess(min(r["spearman"] for r in rows if r["draft"] == "reversed"), 0.9)
+
     def test_check_mode_reports_no_difference(self):
         state, goal, kwargs = toy_problem()
         with tempfile.TemporaryDirectory() as tmp:

@@ -135,15 +135,20 @@ class SpecPlanner:
         # candidates in more, smaller forwards (same samples, same order), for GPUs the full batch does not fit.
         self.chunk = int(os.environ.get("EXPERIMENT_SPEC_CHUNK") or 0)
         self.draft = None
+        self.draft_name = os.environ.get("EXPERIMENT_SPEC_DRAFT_NAME") or "draft"
+        # shadow: further drafts whose rankings of the same candidates are logged, {name: [directory, weights]}
+        self.extra_spec = json.loads(os.environ.get("EXPERIMENT_SPEC_SHADOW_DRAFTS") or "{}")
+        self.extra = {}
         self.prev = None  # the previous decision's newest real frame and pose: the draft's cache is warmed from it
         self.decisions = []
         self.stats = None
 
     # -- draft model ------------------------------------------------------------------------------------------
 
-    def load_draft(self, device, target=None):
-        wm = self.loader(os.environ["EXPERIMENT_SPEC_DRAFT_DIR"], load_encoder=False, load_decoder=False,
-                         device=device, weights_filename=os.environ["EXPERIMENT_SPEC_DRAFT_WEIGHTS"])
+    def load_draft(self, device, target=None, directory=None, weights=None):
+        directory = directory or os.environ["EXPERIMENT_SPEC_DRAFT_DIR"]
+        wm = self.loader(directory, load_encoder=False, load_decoder=False, device=device,
+                         weights_filename=weights or os.environ["EXPERIMENT_SPEC_DRAFT_WEIGHTS"])
         wm.transition_model.eval()
         wm.transition_model.requires_grad_(False)
         wm.transition_model.to(device)
@@ -151,9 +156,9 @@ class SpecPlanner:
         if ref is not None and tm.attn_mask_cache.keys() == ref.attn_mask_cache.keys():
             # both predictors pre-build the same attention masks on the GPU (about 0.5 GB); keep one copy
             tm.attn_mask_cache, tm.attn_mask = ref.attn_mask_cache, ref.attn_mask
-        self.draft = wm
-        print(f"[experiments] spec: draft predictor loaded from {os.environ['EXPERIMENT_SPEC_DRAFT_DIR']} "
+        print(f"[experiments] spec: draft predictor loaded from {directory} "
               f"({sum(p.numel() for p in wm.transition_model.parameters()) / 1e6:.0f}M parameters)", flush=True)
+        return wm
 
     def shadow_state(self, model, wm_state, device):
         """The state `model` would be in at this decision: policy_client.py warms the target's KV cache with the
@@ -209,8 +214,12 @@ class SpecPlanner:
         views = wm_state.features.shape[2]
         n = samples * p["num_batches"]
         draft_base = None
+        extra_bases = {}
         if mode != "target":
             draft_base = self.timed("draft_warm_s", lambda: self.shadow_state(self.draft, wm_state, device))
+        if mode == "shadow":
+            extra_bases = {k: self.timed("draft_warm_s", lambda m=m: self.shadow_state(m, wm_state, device))
+                           for k, m in self.extra.items()}
         goal = p["goal_features"].flatten(3, 5)
 
         def score(step, base, actions):
@@ -250,10 +259,12 @@ class SpecPlanner:
             reward_batches = torch.zeros((n, rollout, views))
             verified = torch.ones(n, dtype=torch.bool)
             last = rollout - 1
+            def score_draft(model, base):
+                return self.timed("draft_s", lambda: torch.cat([
+                    score(model.step, base.repeat(samples), actions[i:i + samples]) for i in range(0, n, samples)]))
+
             if it_mode in ("draft", "cascade", "shadow"):
-                draft_rewards = self.timed("draft_s", lambda: torch.cat([
-                    score(self.draft.step, draft_base.repeat(samples), actions[i:i + samples])
-                    for i in range(0, n, samples)]))
+                draft_rewards = score_draft(self.draft, draft_base)
                 self.stats["draft_candidates"] += n
                 if it_mode != "shadow":
                     reward_batches[:, last] = draft_rewards
@@ -263,9 +274,21 @@ class SpecPlanner:
                 if it_mode == "shadow":  # the target plans alone; the draft's scores are only compared with its
                     w = torch.tensor(p["view_weights"] or [1.0 / views] * views)
                     elites = int(p["cutoff"]) if p["cutoff"] > 1 else max(int(n * (1 - p["cutoff"])), 3)
-                    self.stats.setdefault("shadow", []).append({
-                        "iteration": it, "std_xyz": float(std[:, :3].mean()),
-                        **agreement((draft_rewards * w).sum(1), (reward_batches[:, last] * w).sum(1), elites)})
+                    scores = {self.draft_name: draft_rewards}
+                    for k in list(self.extra):  # a further draft that does not fit is dropped, the episode goes on
+                        try:
+                            scores[k] = score_draft(self.extra[k], extra_bases[k])
+                            continue
+                        except torch.OutOfMemoryError:
+                            pass
+                        del self.extra[k], extra_bases[k]
+                        gc.collect()
+                        torch.cuda.empty_cache()
+                        print(f"[experiments] spec: shadow draft {k} did not fit and is no longer logged", flush=True)
+                    for name, r in scores.items():
+                        self.stats.setdefault("shadow", []).append({
+                            "iteration": it, "std_xyz": float(std[:, :3].mean()), "draft": name,
+                            **agreement((r * w).sum(1), (reward_batches[:, last] * w).sum(1), elites)})
             elif it_mode == "cascade":
                 weights = p["view_weights"] or [1.0 / views] * views
                 keep = (draft_rewards * torch.tensor(weights)).sum(1).topk(min(self.top_m, n)).indices
@@ -295,7 +318,9 @@ class SpecPlanner:
                       "draft_s": 0.0, "target_s": 0.0, "draft_warm_s": 0.0, "draft_candidates": 0,
                       "target_candidates": 0}
         if self.draft is None and self.mode not in ("target", "check"):
-            self.load_draft(device, p["world_model"])
+            self.draft = self.load_draft(device, p["world_model"])
+            if self.mode == "shadow":
+                self.extra = {k: self.load_draft(device, p["world_model"], *v) for k, v in self.extra_spec.items()}
         if self.mode == "check":
             np_state, torch_state = np.random.get_state(), torch.get_rng_state()
             result = self.stock_cem(*args, **kwargs)
