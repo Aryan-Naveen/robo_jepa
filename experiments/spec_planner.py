@@ -66,8 +66,12 @@ def sample_actions(samples, rollout, mean, std, maxnorm, translation_only, use_g
 
 
 def roll(step, base, actions, action_repeat, device, use_cache):
-    """Roll one batch of action sequences out from `base` and return the last predictor output [k, 1, V, H, W, C]."""
+    """Roll one batch of action sequences out from `base` and return the last predictor output [k, 1, V, H, W, C].
+    `base` should be a fresh `state.repeat(k)` that nothing else references: mpc_utils.cem keeps its repeated state
+    alive across batches, which holds two copies of the KV cache once it wraps (12 GB for the 1B predictor at
+    batch 16). The values are the same either way."""
     history, out = base.to(device), None
+    del base
     for h in range(actions.shape[1]):
         new_action = actions[:, h:h + 1]
         for _ in range(action_repeat):
@@ -117,12 +121,16 @@ class SpecPlanner:
 
     # -- draft model ------------------------------------------------------------------------------------------
 
-    def load_draft(self, device):
+    def load_draft(self, device, target=None):
         wm = self.loader(os.environ["EXPERIMENT_SPEC_DRAFT_DIR"], load_encoder=False, load_decoder=False,
                          device=device, weights_filename=os.environ["EXPERIMENT_SPEC_DRAFT_WEIGHTS"])
         wm.transition_model.eval()
         wm.transition_model.requires_grad_(False)
         wm.transition_model.to(device)
+        tm, ref = wm.transition_model, getattr(target, "transition_model", None)
+        if ref is not None and tm.attn_mask_cache.keys() == ref.attn_mask_cache.keys():
+            # both predictors pre-build the same attention masks on the GPU (about 0.5 GB); keep one copy
+            tm.attn_mask_cache, tm.attn_mask = ref.attn_mask_cache, ref.attn_mask
         self.draft = wm
         print(f"[experiments] spec: draft predictor loaded from {os.environ['EXPERIMENT_SPEC_DRAFT_DIR']} "
               f"({sum(p.numel() for p in wm.transition_model.parameters()) / 1e6:.0f}M parameters)", flush=True)
@@ -178,12 +186,11 @@ class SpecPlanner:
                          torch.ones((rollout, 1)) * p["gripper_init_std"]], dim=1)
         if p["translation_only"]:
             std[:, 3:6] = 0.0
-        target_state = wm_state.repeat(samples)
-        views = target_state.features.shape[2]
+        views = wm_state.features.shape[2]
         n = samples * p["num_batches"]
-        draft_state = None
+        draft_base = None
         if mode != "target":
-            draft_state = self.timed("draft_warm_s", lambda: self.shadow_state(self.draft, wm_state, device)).repeat(samples)
+            draft_base = self.timed("draft_warm_s", lambda: self.shadow_state(self.draft, wm_state, device))
         goal = p["goal_features"].flatten(3, 5)
 
         def score(step, base, actions):
@@ -202,12 +209,13 @@ class SpecPlanner:
             last = rollout - 1
             if it_mode in ("draft", "cascade"):
                 draft_rewards = self.timed("draft_s", lambda: torch.cat([
-                    score(self.draft.step, draft_state, actions[i:i + samples]) for i in range(0, n, samples)]))
+                    score(self.draft.step, draft_base.repeat(samples), actions[i:i + samples])
+                    for i in range(0, n, samples)]))
                 self.stats["draft_candidates"] += n
                 reward_batches[:, last] = draft_rewards
             if it_mode == "target":
                 reward_batches[:, last] = self.timed("target_s", lambda: torch.cat([
-                    score(step_func, target_state, actions[i:i + samples]) for i in range(0, n, samples)]))
+                    score(step_func, wm_state.repeat(samples), actions[i:i + samples]) for i in range(0, n, samples)]))
                 self.stats["target_candidates"] += n
             elif it_mode == "cascade":
                 weights = p["view_weights"] or [1.0 / views] * views
@@ -217,8 +225,7 @@ class SpecPlanner:
                     out = torch.zeros((n, views))
                     for i in range(0, len(keep), samples):
                         chunk = keep[i:i + samples]
-                        base = target_state if len(chunk) == samples else wm_state.repeat(len(chunk))
-                        out[chunk] = score(step_func, base, actions[chunk])
+                        out[chunk] = score(step_func, wm_state.repeat(len(chunk)), actions[chunk])
                     return out
                 target_rewards = self.timed("target_s", rescore)
                 self.stats["target_candidates"] += len(keep)
@@ -241,7 +248,7 @@ class SpecPlanner:
                       "draft_s": 0.0, "target_s": 0.0, "draft_warm_s": 0.0, "draft_candidates": 0,
                       "target_candidates": 0}
         if self.draft is None and self.mode not in ("target", "check"):
-            self.load_draft(device)
+            self.load_draft(device, p["world_model"])
         if self.mode == "check":
             np_state, torch_state = np.random.get_state(), torch.get_rng_state()
             result = self.stock_cem(*args, **kwargs)

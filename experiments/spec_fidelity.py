@@ -57,8 +57,19 @@ def load_models(specs, models_dir, smooth_alpha):
         wm, _ = load((models_dir / f"wm-scaling-{size}-norms").resolve(), f"cooldown_{size}_{STEPS[size]}.pth.tar",
                      quant, False, smooth_alpha, calib)
         models[spec] = {"wm": wm, "sage": sage}
+        share_masks(models)
         print(f"loaded {spec}: {torch.cuda.memory_allocated() / 2**30:.1f} GiB allocated", flush=True)
     return models
+
+
+def share_masks(models):
+    """Every predictor pre-builds the same frame-causal attention masks on the GPU (about 0.5 GB): they depend on the
+    token grid and the attention window, which all released sizes share. Keep one copy."""
+    tms = [m["wm"].transition_model for m in models.values()]
+    for tm in tms[1:]:
+        if tm.attn_mask_cache is not tms[0].attn_mask_cache and tm.attn_mask_cache.keys() == tms[0].attn_mask_cache.keys():
+            tm.attn_mask_cache, tm.attn_mask = tms[0].attn_mask_cache, tms[0].attn_mask
+    torch.cuda.empty_cache()
 
 
 def prepare_index(data):
@@ -88,8 +99,8 @@ def get_clips(a):
     size = a.encoder_from
     model_dir = (a.models_dir / f"wm-scaling-{size}-norms").resolve()
     weights = f"cooldown_{size}_{STEPS[size]}.pth.tar"
-    return holdout_clips(a.data, lambda: load(model_dir, weights, "none", False, None, None, True)[0], a.n_clips,
-                         a.clip_seed)
+    return holdout_clips(str(a.data), lambda: load(model_dir, weights, "none", False, None, None, True)[0],
+                         a.n_clips, a.clip_seed)
 
 
 def ball(n, steps, radius, g):
@@ -126,7 +137,7 @@ def problem(clip, start, horizon, layernorm):
 
 
 @torch.no_grad()
-def run_problem(models, pr, cand, a, emb, extras):
+def run_problem(models, pr, cand, a, emb, extras, selfcheck=False):
     from . import sage_attn
     from .spec_rollout import ar_rollout, goal_cost, halving, rel_l1, teacher_forced, warm_state
     n, horizon = cand.shape[:2]
@@ -137,20 +148,25 @@ def run_problem(models, pr, cand, a, emb, extras):
     for name, m in models.items():
         wm = m["wm"]
         sage_attn.apply() if m["sage"] else sage_attn.remove()
-        state = warm_state(wm, pr["f0"], pr["f1"], pr["p0"], pr["p1"], pr["warm_action"], pr["view_map"], emb,
-                           a.batch_size)
+        base = warm_state(wm, pr["f0"], pr["f1"], pr["p0"], pr["p1"], pr["warm_action"], pr["view_map"], emb)
+
+        def rollout(sl):
+            f, p, s, _ = ar_rollout(wm, base.repeat(sl.stop - sl.start), cand_gpu[sl])
+            return f.to(torch.float16), p, s
         fr, ps, secs = [], [], 0.0
-        for i in range(0, n, a.batch_size):
-            f, p, s, _ = ar_rollout(wm, state, cand_gpu[i:i + a.batch_size])
-            fr.append(f.to(torch.float16))
-            ps.append(p)
-            secs += s
-        del state
+        for i in range(0, n, a.batch_size):  # a smaller chunk if the KV cache of a batch does not fit
+            res, m["chunk"] = halving(lambda sl: rollout(slice(i + sl.start, i + sl.stop)),
+                                      min(a.batch_size, n - i), m.get("chunk"))
+            fr += [r[0] for r in res]
+            ps += [r[1] for r in res]
+            secs += sum(r[2] for r in res)
+        del base
         fr = torch.cat(fr)
         cost = [goal_cost(fr[:, s - 1], goals[s]) for s in a.score_steps]
         out["cost"][name] = torch.stack([c[0] for c in cost], 1).cpu()  # [N, S]
         out["cost_view"][name] = torch.stack([c[1] for c in cost], 1).cpu()  # [N, S, V]
         out["seconds"][name] = secs
+        out.setdefault("chunk", {})[name] = m["chunk"]
         frames[name] = fr.cpu()
         if poses is None:
             poses = torch.cat(ps)
@@ -201,7 +217,7 @@ def run_problem(models, pr, cand, a, emb, extras):
                 del z2
             out["verify"][pair] = v
             del z
-        if a.selfcheck:  # a model verifying its own rollout must reproduce it
+        if a.selfcheck and selfcheck:  # a model verifying its own rollout must reproduce it
             for target in a.targets:
                 z, _, _ = verify(target, frames[target])
                 out.setdefault("selfcheck", {})[target] = float(frame_stats(z, target)["err_vs_ar"].max())
@@ -228,7 +244,7 @@ def run(a):
         {**{k: (str(v) if isinstance(v, Path) else v) for k, v in vars(a).items()}, "models_loaded": names,
          "gpu": torch.cuda.get_device_name(), "torch": torch.__version__, "elites": ELITES}, indent=2))
     todo = [(c, s) for c in range(len(clips)) for s in a.starts][:a.max_problems]
-    t0, done = time.time(), 0
+    t0, done, checks = time.time(), 0, 0
     for idx, (c, start) in enumerate(todo):
         path = a.out / "problems" / f"p{idx:05d}.pt"
         if path.exists():
@@ -241,7 +257,8 @@ def run(a):
         g = torch.Generator().manual_seed(a.seed * 100003 + idx)
         cand, kind = candidates(pr["true_actions"], a.candidates, a.narrow, a.broad, g)
         extras = a.verify_every > 0 and idx % a.verify_every == 0
-        out = run_problem(models, pr, cand, a, emb, extras)
+        out = run_problem(models, pr, cand, a, emb, extras, selfcheck=extras and checks < 2)
+        checks += int("selfcheck" in out)
         out.update(clip=clips[c]["id"], start=start, kind=kind, actions_xyz=cand[:, :, :3].clone(),
                    true_step_m=pr["true_actions"][:, :3].norm(dim=-1))
         torch.save(out, path)

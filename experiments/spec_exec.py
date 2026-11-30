@@ -85,11 +85,10 @@ def run(a):
         out = {"clip": clips[idx]["id"], "runs": {}}
         ref, poses, secs = {}, [], {"target": 0.0, "draft": 0.0}
         for name, wm in (("target", target), ("draft", draft)):
-            state = warm_state(wm, pr["f0"], pr["f1"], pr["p0"], pr["p1"], pr["warm_action"], pr["view_map"], emb,
-                               a.batch_size)
+            state = warm_state(wm, pr["f0"], pr["f1"], pr["p0"], pr["p1"], pr["warm_action"], pr["view_map"], emb)
             frames = []
             for i in range(0, a.candidates, a.batch_size):
-                f, p, s, _ = ar_rollout(wm, state, cand[i:i + a.batch_size])
+                f, p, s, _ = ar_rollout(wm, state.repeat(a.batch_size), cand[i:i + a.batch_size])
                 frames.append(f.to(torch.float16))
                 secs[name] += s
                 if name == "target":

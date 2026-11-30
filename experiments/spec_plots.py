@@ -65,7 +65,6 @@ def cost_figure(cost, out, stat="_min"):
     show = [b for b in (max(batches), min(batches))]
     fig, axes = plt.subplots(1, len(show), figsize=(7.0, 2.9), sharey=True)
     for ax, batch in zip(axes, show):
-        labels = []
         for size in ORDER:
             r = rows.get((size, batch))
             if not r:
@@ -74,14 +73,12 @@ def cost_figure(cost, out, stat="_min"):
             ks = [k for k in sorted(par) if k <= len(fwd)]
             ratio = [par[k] / sum(fwd[:k]) for k in ks]
             ax.plot(ks, ratio, color=SIZE_RAMP[size], label=LABEL[size])
-            labels.append((ks[-1], ratio[-1], LABEL[size], SIZE_RAMP[size]))
         ax.set_title(f"Batch {batch}" + (" (planner setting)" if batch == 16 else ""))
         ax.set_xlabel("frames verified in one pass, K")
         ax.set_xlim(1, max(ks))
         ax.set_ylim(0, max(1.6, ax.get_ylim()[1]))
-        reference(ax, 1.0, "break-even with K sequential steps")
-        end_labels(ax, labels, 0.25)
-    axes[0].set_ylabel("parallel pass ÷ K sequential steps")
+        ax.axhline(1.0, color=MUTED, linewidth=1.0, zorder=1)
+    axes[0].set_ylabel("parallel pass ÷ K sequential steps\n(below 1: verifying in parallel is cheaper)")
     axes[0].legend(title="predictor", title_fontsize=8, loc="upper left", ncols=5, columnspacing=1.0, handlelength=1.2,
                    bbox_to_anchor=(0.0, -0.22))
     fig.savefig(out / "cost_ratio.pdf")
@@ -89,8 +86,8 @@ def cost_figure(cost, out, stat="_min"):
     plt.close(fig)
 
 
-def speedup_figure(cost, out, target="1b", stat="_min"):
-    """Best-case speedup of frame-level draft-verify (every frame accepted) against batch size."""
+def speedup_figure(cost, out, target="1b", stat="_min", k=4):
+    """Best-case speedup of frame-level draft-verify (drafts of k frames, every frame accepted) against batch size."""
     rows = {(r["size"], r["batch"]): r for r in cost["rows"] if "forward_ms" in r}
     batches = sorted({b for _, b in rows})
     drafts = [s for s in ("22m", "50m", "100m") if any((s, b) in rows for b in batches)]
@@ -101,12 +98,8 @@ def speedup_figure(cost, out, target="1b", stat="_min"):
         for b in batches:
             d, t = rows.get((draft, b)), rows.get((target, b))
             best = None
-            if d and t:
-                par = {int(k): v for k, v in t["parallel_ms" + stat].items()}
-                for k in range(2, len(t["forward_ms" + stat]) + 1):
-                    if k in par:
-                        s = sum(t["forward_ms" + stat][:k]) / (sum(d["forward_ms" + stat][:k]) + par[k])
-                        best = s if best is None else max(best, s)
+            if d and t and str(k) in t["parallel_ms" + stat]:
+                best = sum(t["forward_ms" + stat][:k]) / (sum(d["forward_ms" + stat][:k]) + t["parallel_ms" + stat][str(k)])
             ys.append(best)
         xs = [i for i, y in enumerate(ys) if y is not None]
         ax.plot(xs, [ys[i] for i in xs], color=color, marker="o", markeredgecolor="white", markeredgewidth=1.0,
@@ -116,7 +109,7 @@ def speedup_figure(cost, out, target="1b", stat="_min"):
     ax.set_xticks(range(len(batches)), [str(b) for b in batches])
     ax.set_xlabel("candidates per predictor call (batch size)")
     ax.set_ylabel(f"best-case speedup over {LABEL[target]} alone")
-    ax.set_title("Frame-level draft–verify, every frame accepted")
+    ax.set_title(f"Frame-level draft–verify, K = {k}, every frame accepted")
     ax.set_ylim(0, max(1.6, ax.get_ylim()[1]))
     ax.set_xlim(-0.2, len(batches) - 1)
     reference(ax, 1.0, "no speedup")

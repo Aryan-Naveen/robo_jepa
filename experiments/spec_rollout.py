@@ -28,16 +28,17 @@ def sync_time():
     return time.perf_counter()
 
 
-def warm_state(wm, f0, f1, p0, p1, warm_action, view_map, embodiment_ids, batch):
-    """State for a rollout that starts from real frames f0, f1 ([1, 1, V, H, W, C]) with poses p0, p1: f0 goes
-    through the KV cache with the action that led to f1, as scripts/deployment/.../policy_client.py warms it."""
+def warm_state(wm, f0, f1, p0, p1, warm_action, view_map, embodiment_ids):
+    """Batch-1 state for a rollout that starts from real frames f0, f1 ([1, 1, V, H, W, C]) with poses p0, p1: f0
+    goes through the KV cache with the action that led to f1, as scripts/deployment/.../policy_client.py warms it.
+    Call `.repeat(k)` on it for each batch of k candidates and hand that copy to `ar_rollout`."""
     from app.robo_jepa.world_model import WorldModelState
     st = WorldModelState.from_features(features=f0, states=p0, view_map=view_map, embodiment_ids=embodiment_ids)
     st = st.to("cuda")
     with torch.no_grad(), torch.amp.autocast(**AUTOCAST):
         _, st = wm.step(warm_action, st, no_grad=True, device="cuda", use_cache=True)
     st.features, st.states = f1.to("cuda"), p1.to("cuda")
-    return st.repeat(batch)
+    return st
 
 
 @torch.no_grad()
@@ -48,6 +49,7 @@ def ar_rollout(wm, state, actions):
     integrates poses from the actions, independently of the model), the synchronized seconds spent, and the
     final state (its next input is the last predicted frame)."""
     hist, frames, poses = state.to("cuda"), [], []
+    del state  # if the caller keeps no reference either, the KV cache is not duplicated when it wraps
     t = sync_time()
     with torch.amp.autocast(**AUTOCAST):
         for h in range(actions.shape[1]):
@@ -88,10 +90,10 @@ def teacher_forced(wm, f0, p0, warm_action, inputs, poses, actions, view_map, em
     return out[:, 1:], seconds
 
 
-def halving(fn, batch_size):
-    """Run fn(slice) over a batch, halving the chunk on a CUDA out-of-memory error. Returns the list of results
-    and the chunk size that fitted."""
-    chunk = batch_size
+def halving(fn, batch_size, chunk=None):
+    """Run fn(slice) over a batch, halving the chunk on a CUDA out-of-memory error (start from `chunk` if given).
+    Returns the list of results and the chunk size that fitted."""
+    chunk = min(chunk or batch_size, batch_size)
     while True:
         try:
             return [fn(slice(i, min(i + chunk, batch_size))) for i in range(0, batch_size, chunk)], chunk
