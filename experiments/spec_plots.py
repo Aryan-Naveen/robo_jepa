@@ -171,13 +171,15 @@ def sim_agreement_figure(sim, out, target="1b", min_n=6, fidelity=None):
         for f in sorted(d.glob("s*/trial_*/spec.json")):
             for x in json.loads(f.read_text())["decisions"]:
                 for e in x.get("shadow", []):
-                    rows.setdefault(e.get("draft") or d.name.split("_")[1], []).append(dict(e, run=d.name))
+                    rows.setdefault(e.get("draft") or d.name.split("_")[1], []).append(
+                        dict(e, run=d.name, population=(f.parent.parent.name, x["decision"], e["iteration"])))
     series = {}
     for draft, records in rows.items():
-        # once drafts have been logged together (shadow_multi_*), compare them on those populations only
+        # once drafts have been logged together (shadow_multi_*), compare them on those populations only; an
+        # episode repeats exactly on one machine, so a population seen in two runs counts once
         together = [r for r in records if r["run"].startswith("shadow_multi")]
         by_it = {}
-        for r in together or records:
+        for r in {r["population"]: r for r in reversed(together or records)}.values():
             by_it.setdefault(r["iteration"], []).append(r)
         its = [i for i in sorted(by_it) if len(by_it[i]) >= min_n]
         if its:
