@@ -156,10 +156,60 @@ def fidelity_figure(summary, out, target="1b", candidates=64, bar=0.9):
     plt.close(fig)
 
 
+def sim_agreement_figure(sim, out, target="1b", min_n=6, fidelity=None):
+    """Inside the simulator: how a draft's ranking of a CEM population agrees with the target's, by CEM iteration.
+    Reads the per-iteration records that `--spec shadow` runs write to <trial>/spec.json. With the fidelity
+    summary, the smallest draft's level on the DROID clips is drawn for comparison."""
+    series = {}
+    for d in sorted(sim.glob(f"shadow_*_{target}_*")):
+        rows = [dict(e) for f in sorted(d.glob("s*/trial_*/spec.json"))
+                for x in json.loads(f.read_text())["decisions"] for e in x.get("shadow", [])]
+        by_it = {}
+        for r in rows:
+            by_it.setdefault(r["iteration"], []).append(r)
+        its = [i for i in sorted(by_it) if len(by_it[i]) >= min_n]
+        if its:
+            series[d.name.split("_")[1]] = (its, by_it)
+    if not series:
+        return False
+    colors = dict(zip(("22m", "50m", "100m"), CATEGORICAL))  # the same color per draft as in the frontier figure
+    panels = (("spearman", "Rank correlation with 1B", (-0.2, 1.05), 0.0, "a random ranking"),
+              ("recall@32", "1B's elites inside the draft's best 32", (0.0, 1.05), 0.5, "a random half"))
+    first = next(d for d in ORDER if d in series)
+    droid = (fidelity or {}).get("pairs", {}).get(f"{first}>{target}@10")
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.9))
+    fig.subplots_adjust(wspace=0.28)
+    for ax, (key, title, ylim, chance, chance_label) in zip(axes, panels):
+        ax.set_ylim(*ylim)
+        ax.set_xlim(0.5, 11.7)
+        reference(ax, chance, chance_label, below=True)
+        if droid:
+            reference(ax, droid[key], f"{LABEL[first]} draft on the DROID clips", below=True)
+        labels = []
+        for draft in [d for d in ORDER if d in series and d in colors]:
+            its, by_it = series[draft]
+            ys = [sum(r[key] for r in by_it[i]) / len(by_it[i]) for i in its]
+            xs = [i + 1 for i in its]
+            ax.plot(xs, ys, color=colors[draft], marker="o", markeredgecolor="white", markeredgewidth=1.0,
+                    label=f"{LABEL[draft]} draft", zorder=4)
+            labels.append((xs[-1], ys[-1], LABEL[draft], colors[draft]))
+        end_labels(ax, labels, 0.25)
+        ax.set_title(title)
+        ax.set_xlabel("CEM iteration within a decision")
+        ax.set_xticks(range(1, 11))
+    if len(series) > 1:
+        axes[0].legend(loc="upper left", bbox_to_anchor=(0.0, -0.2), ncols=3, columnspacing=1.2, handlelength=1.8)
+    fig.savefig(out / "sim_agreement.pdf")
+    fig.savefig(out / "sim_agreement.png", dpi=200)
+    plt.close(fig)
+    return True
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--cost", type=Path)
     p.add_argument("--fidelity", type=Path, help="summary.json written by `spec_fidelity report`")
+    p.add_argument("--sim", type=Path, help="directory holding shadow_<draft>_<target>_* runs")
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
@@ -169,6 +219,9 @@ def main():
         speedup_figure(cost, a.out)
     if a.fidelity and a.fidelity.exists():
         fidelity_figure(json.loads(a.fidelity.read_text()), a.out)
+    if a.sim and a.sim.exists():
+        fid = json.loads(a.fidelity.read_text()) if a.fidelity and a.fidelity.exists() else None
+        sim_agreement_figure(a.sim, a.out, fidelity=fid)
     print(f"figures in {a.out}: {sorted(f.name for f in a.out.glob('*.pdf'))}")
 
 
