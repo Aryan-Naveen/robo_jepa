@@ -420,12 +420,12 @@ class RoPEAttention(nn.Module):
                     "non-autoregressive inference without attention mask detected!!! "
                     "Switch to autoregressive inference or use the attention mask!"
                 )
-            mask_q = torch.arange((Tk - Tq) * tokens_per_frame, Tk * tokens_per_frame).to(x.device)
+            mask_q = torch.arange((Tk - Tq) * tokens_per_frame, Tk * tokens_per_frame, device=x.device)
             # Absolute frame index of the first key (KeyValueCache.key_start). The time RoPE
             # (rope_interleave=False) is not shift-invariant, so cached frames keep the positions an uncached
             # forward over the same sequence gives them.
             _t_off = cache.key_start[self.layer_id] if cache is not None else 0
-            mask_k = torch.arange(int(frame_tokens_k)).to(x.device)
+            mask_k = torch.arange(int(frame_tokens_k), device=x.device)
             if extra_tokens == 0:
                 d_mask_q, h_mask_q, w_mask_q, v_mask_q = self.separate_positions(
                     mask_q, grid_h=gh, grid_w=gw, views=gv
@@ -463,9 +463,9 @@ class RoPEAttention(nn.Module):
 
         if extra_tokens != 0:
             extra_tokens_mask_q = (
-                torch.arange((Tk - Tq) * extra_tokens, Tk * extra_tokens).to(x.device) // extra_tokens
+                torch.arange((Tk - Tq) * extra_tokens, Tk * extra_tokens, device=x.device) // extra_tokens
             )
-            extra_tokens_mask_k = torch.arange(int(Tk * extra_tokens)).to(x.device) // extra_tokens
+            extra_tokens_mask_k = torch.arange(int(Tk * extra_tokens), device=x.device) // extra_tokens
             if _shift:
                 extra_tokens_mask_q, extra_tokens_mask_k = extra_tokens_mask_q + _t_off, extra_tokens_mask_k + _t_off
             q_extra_d = rotate_queries_or_keys(
