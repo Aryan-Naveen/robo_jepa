@@ -27,6 +27,7 @@ decision around it; the target's forwards stay under its "predictor" recorder, a
 of candidates each model scored go to `<trial>/spec.json`.
 """
 
+import contextlib
 import gc
 import inspect
 import json
@@ -136,16 +137,18 @@ class SpecPlanner:
         self.chunk = int(os.environ.get("EXPERIMENT_SPEC_CHUNK") or 0)
         self.draft = None
         self.draft_name = os.environ.get("EXPERIMENT_SPEC_DRAFT_NAME") or "draft"
-        # shadow: further drafts whose rankings of the same candidates are logged, {name: [directory, weights]}
+        # shadow: further drafts whose rankings of the same candidates are logged, {name: [directory, weights]} or
+        # {name: [directory, weights, {"quant": ..., "smooth_alpha": ..., "calib_stats": ..., "sage": bool}]}
         self.extra_spec = json.loads(os.environ.get("EXPERIMENT_SPEC_SHADOW_DRAFTS") or "{}")
         self.extra = {}
+        self.sage = set()  # the further drafts that run with 8-bit attention
         self.prev = None  # the previous decision's newest real frame and pose: the draft's cache is warmed from it
         self.decisions = []
         self.stats = None
 
     # -- draft model ------------------------------------------------------------------------------------------
 
-    def load_draft(self, device, target=None, directory=None, weights=None):
+    def load_draft(self, device, target=None, directory=None, weights=None, variant=None):
         directory = directory or os.environ["EXPERIMENT_SPEC_DRAFT_DIR"]
         wm = self.loader(directory, load_encoder=False, load_decoder=False, device=device,
                          weights_filename=weights or os.environ["EXPERIMENT_SPEC_DRAFT_WEIGHTS"])
@@ -158,7 +161,26 @@ class SpecPlanner:
             tm.attn_mask_cache, tm.attn_mask = ref.attn_mask_cache, ref.attn_mask
         print(f"[experiments] spec: draft predictor loaded from {directory} "
               f"({sum(p.numel() for p in wm.transition_model.parameters()) / 1e6:.0f}M parameters)", flush=True)
+        if variant:  # the same call instrument.py makes for a --quant run
+            from .quant import apply_variant
+            info = apply_variant(tm, variant["quant"], variant.get("smooth_alpha"), variant.get("calib_stats"))
+            print(f"[experiments] spec: draft variant {variant['quant']}: {info['quantized_linears']} linear layers "
+                  f"replaced", flush=True)
         return wm
+
+    @contextlib.contextmanager
+    def attention(self, name):
+        """SageAttention replaces the predictor's attention function for the whole process, so for a further
+        draft that uses it the patch is set around that draft's forwards only."""
+        if name not in self.sage:
+            yield
+            return
+        from . import sage_attn
+        sage_attn.apply()
+        try:
+            yield
+        finally:
+            sage_attn.remove()
 
     def shadow_state(self, model, wm_state, device):
         """The state `model` would be in at this decision: policy_client.py warms the target's KV cache with the
@@ -218,8 +240,9 @@ class SpecPlanner:
         if mode != "target":
             draft_base = self.timed("draft_warm_s", lambda: self.shadow_state(self.draft, wm_state, device))
         if mode == "shadow":
-            extra_bases = {k: self.timed("draft_warm_s", lambda m=m: self.shadow_state(m, wm_state, device))
-                           for k, m in self.extra.items()}
+            for k, m in self.extra.items():
+                with self.attention(k):
+                    extra_bases[k] = self.timed("draft_warm_s", lambda: self.shadow_state(m, wm_state, device))
         goal = p["goal_features"].flatten(3, 5)
 
         def score(step, base, actions):
@@ -259,9 +282,10 @@ class SpecPlanner:
             reward_batches = torch.zeros((n, rollout, views))
             verified = torch.ones(n, dtype=torch.bool)
             last = rollout - 1
-            def score_draft(model, base):
+            def score_draft(model, base, batch=samples):
                 return self.timed("draft_s", lambda: torch.cat([
-                    score(model.step, base.repeat(samples), actions[i:i + samples]) for i in range(0, n, samples)]))
+                    score(model.step, base.repeat(len(actions[i:i + batch])), actions[i:i + batch])
+                    for i in range(0, n, batch)]))
 
             if it_mode in ("draft", "cascade", "shadow"):
                 draft_rewards = score_draft(self.draft, draft_base)
@@ -276,8 +300,12 @@ class SpecPlanner:
                     elites = int(p["cutoff"]) if p["cutoff"] > 1 else max(int(n * (1 - p["cutoff"])), 3)
                     scores = {self.draft_name: draft_rewards}
                     for k in list(self.extra):  # a further draft that does not fit is dropped, the episode goes on
+                        before = self.stats["draft_s"]
                         try:
-                            scores[k] = score_draft(self.extra[k], extra_bases[k])
+                            with self.attention(k):  # in the target's chunks, so their times compare
+                                scores[k] = score_draft(self.extra[k], extra_bases[k], self.chunk or samples)
+                            times = self.stats.setdefault("extra_s", {})
+                            times[k] = times.get(k, 0.0) + self.stats["draft_s"] - before
                             continue
                         except torch.OutOfMemoryError:
                             pass
@@ -321,6 +349,7 @@ class SpecPlanner:
             self.draft = self.load_draft(device, p["world_model"])
             if self.mode == "shadow":
                 self.extra = {k: self.load_draft(device, p["world_model"], *v) for k, v in self.extra_spec.items()}
+                self.sage = {k for k, v in self.extra_spec.items() if len(v) > 2 and v[2].get("sage")}
         if self.mode == "check":
             np_state, torch_state = np.random.get_state(), torch.get_rng_state()
             result = self.stock_cem(*args, **kwargs)

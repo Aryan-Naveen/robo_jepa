@@ -120,6 +120,37 @@ class SpecPlannerTest(unittest.TestCase):
         self.assertEqual([r for r in rows if r["draft"] == "draft"], runs[False][1])
         self.assertLess(min(r["spearman"] for r in rows if r["draft"] == "reversed"), 0.9)
 
+    def test_shadow_draft_with_8bit_attention_patches_only_its_own_forwards(self):
+        try:
+            from experiments import sage_attn
+            import sageattention  # noqa: F401
+        except ImportError:
+            self.skipTest("sageattention is not installed")
+        from app.robo_jepa.robo_jepa.models.utils import modules
+        state, goal, kwargs = toy_problem()
+        seen = {"int8": set(), "other": set()}
+
+        def watching(name, inner):
+            def step(*args, **kw):
+                seen[name].add(modules.attention is sage_attn._attention)
+                return inner(*args, **kw)
+            return step
+
+        with tempfile.TemporaryDirectory() as tmp:
+            seed()
+            planner = self.planner("shadow", tmp)
+            planner.chunk = 3
+            planner.extra = {"int8": SimpleNamespace(step=watching("int8", toy_step()))}
+            planner.sage = {"int8"}
+            planner.cem(None, state, goal, step_func=watching("other", toy_step()), **kwargs)
+            stats = json.loads((Path(tmp) / "spec.json").read_text())["decisions"][0]
+        self.assertEqual(seen, {"int8": {True}, "other": {False}})
+        self.assertFalse(modules.attention is sage_attn._attention)
+        rows = [r for r in stats["shadow"] if r["draft"] == "int8"]
+        self.assertEqual(len(rows), kwargs["cem_steps"])
+        self.assertTrue(all(r["spearman"] > 0.999 for r in rows))  # the same toy model, scored in chunks of 3
+        self.assertGreater(stats["extra_s"]["int8"], 0.0)
+
     def test_check_mode_reports_no_difference(self):
         state, goal, kwargs = toy_problem()
         with tempfile.TemporaryDirectory() as tmp:

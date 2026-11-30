@@ -23,7 +23,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 INK, MUTED, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 SIZE_RAMP = {"22m": "#84b9f3", "50m": "#519ced", "100m": "#257de0", "300m": "#1b64be", "1b": "#0e3d7e"}
-CATEGORICAL = ["#257de0", "#f47230", "#00b894"]
+CATEGORICAL = ["#257de0", "#f47230", "#00b894", "#f2a600"]
 ORDER = ["22m", "50m", "100m", "300m", "1b"]
 LABEL = {"22m": "22M", "50m": "50M", "100m": "100M", "300m": "300M", "1b": "1B"}
 
@@ -179,7 +179,7 @@ def sim_agreement_figure(sim, out, target="1b", min_n=6, fidelity=None):
             series[draft] = (its, by_it)
     if not series:
         return False
-    colors = dict(zip(("22m", "50m", "100m"), CATEGORICAL))  # the same color per draft as in the frontier figure
+    colors = dict(zip(("22m", "50m", "100m", "300m"), CATEGORICAL))  # per draft, as in the frontier figure
     panels = (("spearman", "Rank correlation with 1B", (-0.2, 1.05), 0.0, "a random ranking"),
               ("recall@32", "1B's elites inside the draft's best 32", (0.0, 1.05), 0.5, "a random half"))
     shown = [d for d in ORDER if d in series and d in colors]
@@ -207,7 +207,7 @@ def sim_agreement_figure(sim, out, target="1b", min_n=6, fidelity=None):
         ax.set_xlabel("CEM iteration within a decision")
         ax.set_xticks(range(1, 11))
     if len(series) > 1:
-        axes[0].legend(loc="upper left", bbox_to_anchor=(0.0, -0.2), ncols=3, columnspacing=1.2, handlelength=1.8)
+        axes[0].legend(loc="upper left", bbox_to_anchor=(0.0, -0.2), ncols=4, columnspacing=1.2, handlelength=1.8)
     fig.savefig(out / "sim_agreement.pdf")
     fig.savefig(out / "sim_agreement.png", dpi=200)
     plt.close(fig)

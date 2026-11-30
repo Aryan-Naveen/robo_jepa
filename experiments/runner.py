@@ -106,6 +106,9 @@ def parser():
                         "the target the rest (overrides --spec-target-iters)")
     r.add_argument("--spec-shadow-drafts", nargs="+", choices=STEPS, metavar="SIZE",
                    help="--spec shadow: further drafts whose rankings of the same candidates are logged")
+    r.add_argument("--spec-shadow-quant", action="store_true",
+                   help="--spec shadow: also log the ranking of --model-size quantized to int8 (w8a8_smooth with "
+                        "SageAttention), as <size>-int8")
     r.add_argument("--spec-chunk", type=positive,
                    help="--spec: candidates per target forward (default: --batch-size). Smaller chunks score the same "
                         "candidates with less GPU memory")
@@ -214,6 +217,7 @@ def resolve(a):
         c["attn"] = "sage"
     spec = {k: c.pop(k) for k in ("spec", "draft_size", "spec_top_m", "spec_target_iters")}
     chunk, draft_iters, shadow_drafts = c.pop("spec_chunk"), c.pop("spec_draft_iters"), c.pop("spec_shadow_drafts")
+    shadow_quant = c.pop("spec_shadow_quant")
     if spec["spec"] != "none":  # only spec runs record these, so older configs still --resume
         draft = Path(c["models_dir"]) / f"wm-scaling-{spec['draft_size']}-norms"
         weights = f"cooldown_{spec['draft_size']}_{STEPS[spec['draft_size']]}.pth.tar"
@@ -226,10 +230,21 @@ def resolve(a):
             c["spec_chunk"] = chunk
         if draft_iters:
             c["spec_draft_iters"] = draft_iters
-        if shadow_drafts:
-            if spec["spec"] != "shadow":
-                raise ValueError("--spec-shadow-drafts needs --spec shadow")
+        if (shadow_drafts or shadow_quant) and spec["spec"] != "shadow":
+            raise ValueError("--spec-shadow-drafts and --spec-shadow-quant need --spec shadow")
+        if shadow_drafts or shadow_quant:
             c["spec_shadow_drafts"] = {}
+        if shadow_quant:
+            # the target's own staged checkpoint, quantized like a `--quant w8a8_smooth --attn sage` run
+            if c["quant"] != "none" or c.get("attn") == "sage":
+                raise ValueError("--spec-shadow-quant compares against a full-precision target")
+            stats = (calib or ROOT / "experiments" / "calib" / f"droid_{a.model_size}.pt").expanduser().resolve()
+            if not stats.exists():
+                raise ValueError(f"no calibration stats {stats}")
+            c["spec_shadow_drafts"][f"{a.model_size}-int8"] = [
+                str(Path(c["output"]) / "checkpoint"), "world_model.pth.tar",
+                {"quant": "w8a8_smooth", "smooth_alpha": smooth_alpha, "calib_stats": str(stats), "sage": True}]
+        if shadow_drafts:
             for size in shadow_drafts:
                 extra, name = Path(c["models_dir"]) / f"wm-scaling-{size}-norms", f"cooldown_{size}_{STEPS[size]}.pth.tar"
                 if not (extra / name).is_file():
