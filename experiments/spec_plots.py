@@ -23,7 +23,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 INK, MUTED, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 SIZE_RAMP = {"22m": "#84b9f3", "50m": "#519ced", "100m": "#257de0", "300m": "#1b64be", "1b": "#0e3d7e"}
-CATEGORICAL = ["#257de0", "#f47230", "#00b894", "#f2a600"]
+CATEGORICAL = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"]
 ORDER = ["22m", "50m", "100m", "300m", "1b"]
 LABEL = {"22m": "22M", "50m": "50M", "100m": "100M", "300m": "300M", "1b": "1B"}
 
@@ -171,19 +171,27 @@ def sim_agreement_figure(sim, out, target="1b", min_n=6, fidelity=None):
         for f in sorted(d.glob("s*/trial_*/spec.json")):
             for x in json.loads(f.read_text())["decisions"]:
                 for e in x.get("shadow", []):
-                    rows.setdefault(e.get("draft") or d.name.split("_")[1], {}).setdefault(e["iteration"], []).append(e)
+                    rows.setdefault(e.get("draft") or d.name.split("_")[1], []).append(dict(e, run=d.name))
     series = {}
-    for draft, by_it in rows.items():
+    for draft, records in rows.items():
+        # once drafts have been logged together (shadow_multi_*), compare them on those populations only
+        together = [r for r in records if r["run"].startswith("shadow_multi")]
+        by_it = {}
+        for r in together or records:
+            by_it.setdefault(r["iteration"], []).append(r)
         its = [i for i in sorted(by_it) if len(by_it[i]) >= min_n]
         if its:
             series[draft] = (its, by_it)
     if not series:
         return False
-    colors = dict(zip(("22m", "50m", "100m", "300m"), CATEGORICAL))  # per draft, as in the frontier figure
+    # per draft, as in the frontier figure; the last is the target quantized to int8 (`--spec-shadow-quant`)
+    names = {"22m": "22M", "50m": "50M", "100m": "100M", "300m": "300M", f"{target}-int8": f"{LABEL[target]} int8"}
+    droid_key = {**{d: d for d in names}, f"{target}-int8": f"{target}:w8a8_smooth+sage"}
+    colors = dict(zip(names, CATEGORICAL))
     panels = (("spearman", "Rank correlation with 1B", (-0.2, 1.05), 0.0, "a random ranking"),
               ("recall@32", "1B's elites inside the draft's best 32", (0.0, 1.05), 0.5, "a random half"))
-    shown = [d for d in ORDER if d in series and d in colors]
-    droid = [e for e in ((fidelity or {}).get("pairs", {}).get(f"{d}>{target}@10") for d in shown) if e]
+    shown = [d for d in names if d in series]
+    droid = [e for e in ((fidelity or {}).get("pairs", {}).get(f"{droid_key[d]}>{target}@10") for d in shown) if e]
     fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.9))
     fig.subplots_adjust(wspace=0.28)
     for ax, (key, title, ylim, chance, chance_label) in zip(axes, panels):
@@ -200,14 +208,14 @@ def sim_agreement_figure(sim, out, target="1b", min_n=6, fidelity=None):
             ys = [sum(r[key] for r in by_it[i]) / len(by_it[i]) for i in its]
             xs = [i + 1 for i in its]
             ax.plot(xs, ys, color=colors[draft], marker="o", markeredgecolor="white", markeredgewidth=1.0,
-                    label=f"{LABEL[draft]} draft", zorder=4)
-            labels.append((xs[-1], ys[-1], LABEL[draft], colors[draft]))
+                    label=f"{names[draft]} draft" if draft in LABEL else names[draft], zorder=4)
+            labels.append((xs[-1], ys[-1], names[draft], colors[draft]))
         end_labels(ax, labels, 0.25)
         ax.set_title(title)
         ax.set_xlabel("CEM iteration within a decision")
         ax.set_xticks(range(1, 11))
     if len(series) > 1:
-        axes[0].legend(loc="upper left", bbox_to_anchor=(0.0, -0.2), ncols=4, columnspacing=1.2, handlelength=1.8)
+        axes[0].legend(loc="upper left", bbox_to_anchor=(0.0, -0.2), ncols=5, columnspacing=1.0, handlelength=1.6)
     fig.savefig(out / "sim_agreement.pdf")
     fig.savefig(out / "sim_agreement.png", dpi=200)
     plt.close(fig)
