@@ -155,6 +155,14 @@ def main():
     if os.environ.get("EXPERIMENT_FAST_PLANNER", "1") == "1":
         from . import fast_planner
         fast_planner.apply()
+    cascade = None
+    if os.environ.get("EXPERIMENT_CASCADE_DRAFT_DIR"):
+        from . import cascade_planner
+        cascade = {"ctx": cascade_planner.DraftContext(), "draft": None, "iters": [],
+                   "rescore": int(os.environ["EXPERIMENT_RESCORE"]),
+                   "rescore_late": int(os.environ["EXPERIMENT_RESCORE_LATE"]) if os.environ.get("EXPERIMENT_RESCORE_LATE") else None,
+                   "late_from": int(os.environ["EXPERIMENT_LATE_FROM"]) if os.environ.get("EXPERIMENT_LATE_FROM") else None}
+        cascade["ctx"].patch_step(WorldModel)
     running_cost = os.environ.get("EXPERIMENT_RUNNING_COST") == "1"
     if running_cost:
         print("[experiments] CEM objective: running cost (goal distance summed over every rollout step)", flush=True)
@@ -182,6 +190,24 @@ def main():
                   f"layers smoothed", flush=True)
         print(f"[experiments] predictor variant {quant}: {n_quantized} linear layers replaced", flush=True)
         wm.forward = recorder.wrap(wm.forward, "predictor")
+        draft_info = {}
+        if cascade is not None:
+            cascade["ctx"].target = wm
+            draft = original_load(cls, os.environ["EXPERIMENT_CASCADE_DRAFT_DIR"],
+                                  weights_filename=os.environ["EXPERIMENT_CASCADE_DRAFT_WEIGHTS"],
+                                  load_encoder=False, load_decoder=False, device=kwargs.get("device", "cuda"))
+            draft.eval()
+            draft.transition_model.requires_grad_(False)
+            draft.forward = recorder.wrap(draft.forward, "draft")
+            cascade["draft"] = draft
+            draft_info = {"cascade_draft_dir": os.environ["EXPERIMENT_CASCADE_DRAFT_DIR"],
+                          "cascade_draft_parameters": sum(p.numel() for p in draft.transition_model.parameters()),
+                          "cascade_rescore": cascade["rescore"], "cascade_rescore_late": cascade["rescore_late"],
+                          "cascade_late_from": cascade["late_from"]}
+            print(f"[experiments] cascade: draft {draft_info['cascade_draft_parameters'] / 1e6:.0f}M parameters scores "
+                  f"all candidates, the target re-scores the top {cascade['rescore']}"
+                  + (f" ({cascade['rescore_late']} from CEM iteration {cascade['late_from']})" if cascade["late_from"] is not None else ""),
+                  flush=True)
         if wm.encoder is not None:
             wm.encoder.forward = recorder.wrap(wm.encoder.forward, "encoder")
         write_json(trial / "hardware.json", {
@@ -192,6 +218,7 @@ def main():
             "predictor_bytes_before_quant": fp_bytes, "predictor_bytes": model_size_bytes(wm.transition_model),
             **smooth,
             "predictor_attention": attn,
+            **draft_info,
             "encoder_parameters": sum(p.numel() for p in wm.encoder.parameters()),
             "trainable_parameters": sum(p.numel() for m in (wm.transition_model, wm.encoder) for p in m.parameters() if p.requires_grad),
         })
@@ -210,12 +237,21 @@ def main():
         torch.cuda.synchronize()
         start = time.perf_counter()
         try:
-            if running_cost:
+            if cascade is None and not running_cost:
+                result = original_cem(*args, **kwargs)
+            elif cascade is None:
                 from .planner_cem import cem as running_cem
                 kwargs.pop("step_func", None)
                 result = running_cem(*args[:3], running_cost=True, **kwargs)
             else:
-                result = original_cem(*args, **kwargs)
+                from .cascade_planner import cascade_cem
+                world_model, wm_state, goal = args[:3]
+                draft_state = cascade["ctx"].build(cascade["draft"], wm_state, kwargs.get("device", "cuda"))
+                kwargs.pop("step_func", None)
+                result = cascade_cem(world_model, wm_state, goal, draft=cascade["draft"], draft_state=draft_state,
+                                     rescore=cascade["rescore"], rescore_late=cascade["rescore_late"],
+                                     late_from=cascade["late_from"], running_cost=running_cost, stats=cascade["iters"],
+                                     **kwargs)
             torch.cuda.synchronize()
             recorder.decisions.append({"index": recorder.decision, "global_step": kwargs.get("global_step"),
                                        "latency_s": time.perf_counter() - start,

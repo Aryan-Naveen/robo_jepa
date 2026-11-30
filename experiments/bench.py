@@ -102,7 +102,7 @@ def holdout_clips(data, encoder_wm_loader, n_clips, seed):
     import eval_droid_holdout as E
     cache = Path(data).resolve().parent / f"droid_holdout_clips_n{n_clips}_s{seed}.pt"
     if cache.exists():
-        return torch.load(cache, weights_only=False)["clips"]
+        return torch.load(cache, weights_only=False, mmap=True)["clips"]
     print(f"encoding {n_clips} DROID holdout clips (once; cached at {cache})", flush=True)
     E.ensure_metadata(data)
     wm = encoder_wm_loader()
