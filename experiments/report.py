@@ -208,7 +208,8 @@ def subtitle(fig, text):
 
 def model_label(c):
     """e.g. '100M' or '100M int8' (quantized predictor variant)."""
-    return c["model_size"].upper() + QUANT_LABELS.get(c.get("quant", "none"), " " + c.get("quant", "")) + (" sage" if c.get("attn") == "sage" else "")
+    return c["model_size"].upper() + QUANT_LABELS.get(c.get("quant", "none"), " " + c.get("quant", "")) + (" sage" if c.get("attn") == "sage" else "") + (
+        f" cascade({c['cascade_draft'].upper()}, M={c['rescore']})" if c.get("cascade_draft") else "")
 
 
 def setting_text(run):
@@ -216,6 +217,9 @@ def setting_text(run):
     alpha = f", α {c['smooth_alpha']}" if "smooth_alpha" in c else ""
     quant = "" if c.get("quant", "none") == "none" else f" ({c['quant']}{alpha})"
     quant += " · sage attention" if c.get("attn") == "sage" else ""
+    if c.get("cascade_draft"):
+        quant += (f" · cascade: {c['cascade_draft']} draft, target re-scores top {c['rescore']}"
+                  + (f" ({c['rescore_late']} from CEM iteration {c['late_from']})" if c.get("late_from") is not None else ""))
     if c.get("obstacle_class", "CoffeeMachine") != "CoffeeMachine":
         quant += f" · obstacle {c['obstacle_class']}"
     if "maxnorm" in c or "init_std" in c:

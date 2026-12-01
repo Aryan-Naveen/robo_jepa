@@ -131,6 +131,7 @@ A failed trial is recorded in `failure.json` and the run continues. Repeat the s
 | `--no-fast-planner` | Keep the stock planner's per-batch `gc.collect()` and GPU->CPU state copy | fast planner on |
 | `--quant` | Predictor variant: `none` (stock), `fp16`, `w8a16`, `w8a8`, `w8a8_fused` (fast int8), `w8a8_smooth` (SmoothQuant + fast int8; `--smooth-alpha`, `--calib-stats`), `w8a8_fake`; see [quantized predictor](experiments/README.md#quantized-predictor-variants) | `fp16` for ObstacleReach; `none` otherwise |
 | `--attn` | Predictor attention: `sdpa` (stock) or `sage` (8-bit SageAttention, needs `pip install --no-deps sageattention==1.0.6`); see [8-bit attention](experiments/README.md#8-bit-attention---attn-sage) | `sage` for ObstacleReach; `sdpa` otherwise |
+| `--cascade-draft`, `--rescore` | CEM candidate cascade: a smaller model (e.g. `100m`) scores all candidates and the `--model-size` target re-scores only its top `--rescore`; see [draft model](experiments/README.md#draft-model-speculative-decoding-and-cem-cascade-cascade-no-simulator) | off, 16 |
 | `--obstacle-class` | ObstacleReach obstacle fixture, e.g. `Toaster` for shorter paths; see [fast ObstacleReach benchmark](experiments/README.md#fast-obstaclereach-benchmark) | `CoffeeMachine` |
 | `--maxnorm` / `--robot-init-std` | CEM per-step translation bound and initial std (m) | ObstacleReach: `0.12` / `0.07`; otherwise `0.3` / `0.3` |
 | `--view-weights` | Left (side) and wrist camera weights in CEM elite selection | ObstacleReach: `1 0`; otherwise `0.5 0.5` |
