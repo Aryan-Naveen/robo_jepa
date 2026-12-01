@@ -383,13 +383,16 @@ class ExperimentsTest(unittest.TestCase):
         model, state, goal, objective = _mock_world_model()
         kw = dict(rollout=3, cem_steps=4, samples=8, num_batches=2, cutoff=4, maxnorm=0.1, robot_init_std=0.1,
                   momentum_std=0.7, view_weights=[0.8, 0.2], objective=objective, device="cpu", total_steps=10)
-        results = []
-        for f in (mpc_utils.cem, planner_cem.cem):
-            np.random.seed(5)
-            results.append(f(model, state, goal, **kw))
-        for a, b in zip(*results):
-            for x, y in zip(a, b):
-                self.assertTrue(torch.equal(x, y))
+        team = dict(proposal_distribution="gaussian", final_selection="best", stage_cost_weight=0.5)
+        for options in (team, dict(final_selection="best"), dict(proposal_distribution="gaussian"),
+                        dict(stage_cost_weight=0.5), {}):  # the ObstacleReach defaults, each option alone, the stock
+            results = []
+            for f in (mpc_utils.cem, planner_cem.cem):
+                np.random.seed(5)
+                results.append(f(model, state, goal, **kw, **options))
+            for a, b in zip(*results):
+                for x, y in zip(a, b):
+                    self.assertTrue(torch.equal(x, y), options)
         np.random.seed(5)
         running = planner_cem.cem(model, state, goal, running_cost=True, **kw)
         self.assertFalse(torch.equal(running[1][-1], results[0][1][-1]))
@@ -412,6 +415,24 @@ class ExperimentsTest(unittest.TestCase):
                 for a, b in zip(ref, out):
                     for x, y in zip(a, b):
                         self.assertTrue(torch.equal(x, y))
+        team = dict(proposal_distribution="gaussian", final_selection="best", stage_cost_weight=0.5)
+        np.random.seed(5)
+        ref = planner_cem.cem(model, state, goal, **kw, **team)  # the ObstacleReach defaults
+        for m in (16, 8):  # all candidates re-scored; half of them, by a draft that ranks like the target
+            np.random.seed(5)
+            out = cascade_cem(model, state, goal, draft=model, draft_state=state, rescore=m, **kw, **team)
+            for a, b in zip(ref, out):
+                for x, y in zip(a, b):
+                    self.assertTrue(torch.equal(x, y), m)
+
+    def test_cascade_elites_follow_the_rescored_candidates(self):
+        """With a cascade the elite count is the elite fraction of the re-scored candidates, not of all of them."""
+        from unittest import mock
+        base = ["run", "--task", "obstacle_reach", "--model-size", "1b", "--samples", "256", "--output", "/tmp/x"]
+        self.assertEqual(ladder(parser().parse_args(base))[0]["elites"], 64)
+        with mock.patch("pathlib.Path.is_file", return_value=True):
+            c = ladder(parser().parse_args(base + ["--cascade-draft", "22m", "--rescore", "64"]))[0]
+        self.assertEqual((c["elites"], c["rescore"], c["samples"]), (16, 64, 256))
 
     def test_running_cost_scorer(self):
         """Final-step objective = mpc_utils.cem's single-goal scoring; the running cost also scores earlier steps."""

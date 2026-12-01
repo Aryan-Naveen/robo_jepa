@@ -6,23 +6,23 @@
 The stock single-goal objective scores the goal distance on the final rollout step only. With `running_cost` the
 distance is scored after every rollout step and summed over the horizon, so the first (executed) action is judged
 directly, as in MPPI-style running costs. Without it, `cem` reproduces mpc_utils.cem: same random draws in the same
-order, same elite selection and mean/std update, same return values.
+order, same elite selection and mean/std update, same return values. That includes mpc_utils.cem's options
+`proposal_distribution`, `final_selection` and `stage_cost_weight` (the ObstacleReach defaults use all three).
 """
 
 import numpy as np
 import torch
 
 
-def sample_candidates(mean, std, rollout, samples, num_batches, translation_only, maxnorm, use_gripper, maxgripper):
+def sample_candidates(mean, std, rollout, samples, num_batches, translation_only, maxnorm, use_gripper, maxgripper,
+                      proposal_distribution="legacy"):
     """All num_batches * samples candidates [n, rollout, 7], drawing random numbers in mpc_utils.cem's order."""
+    from app.robo_jepa.mpc.mpc_utils import sample_translation_noise
     batches = []
     for _ in range(num_batches):
         steps = []
         for h in range(rollout):
-            r = np.random.uniform(size=samples)
-            th1 = np.random.uniform(size=samples) * 2 * np.pi
-            th2 = np.random.uniform(size=samples) * 2 * np.pi
-            xyz = np.stack([r * np.cos(th1) * np.cos(th2), r * np.cos(th1) * np.sin(th2), r * np.sin(th1)], axis=1)
+            xyz = sample_translation_noise(samples, proposal_distribution)
             rot = torch.from_numpy(np.random.normal(size=(samples, 3))).float()
             a = torch.cat([torch.from_numpy(xyz).float(), rot], dim=1) * std[h][:6] + mean[h][:6]
             if translation_only:
@@ -41,13 +41,15 @@ def sample_candidates(mean, std, rollout, samples, num_batches, translation_only
 
 class Scorer:
     """Per-view rewards [n, rollout, V] of candidates under one model, in batches of `samples` (mpc_utils.cem's
-    rollout). The objective is scored on the final step only (mpc_utils.cem), or on every step if `running`."""
+    rollout). The objective is scored on the final step only (mpc_utils.cem), on every step if `running`, or as
+    mpc_utils.cem's blend if `stage_cost_weight` w is set: w / rollout on every step plus 1 - w on the last."""
 
     def __init__(self, model, state, goal_features, objective, samples, action_repeat, device, use_cache,
-                 running=False):
+                 running=False, stage_cost_weight=0.0):
         self.model, self.state, self.goal = model, state, goal_features
         self.objective, self.samples, self.ar = objective, samples, action_repeat
         self.device, self.use_cache, self.running = device, use_cache, running
+        self.stage = stage_cost_weight
         self._rep = {}
 
     def __call__(self, plans):
@@ -63,7 +65,10 @@ class Scorer:
                 for _ in range(self.ar):
                     pred, hist = self.model.step(p[:, h:h + 1] / self.ar, hist, no_grad=True, device=self.device,
                                                  use_cache=self.use_cache, batch=100)
-                if self.running or h == p.shape[1] - 1:
+                if self.stage:
+                    weight = self.stage / p.shape[1] + (1 - self.stage if h == p.shape[1] - 1 else 0)
+                    r[:, h:h + 1] = self.objective(self.goal.flatten(3, 5), pred.flatten(3, 5).to(self.device)).cpu() * weight
+                elif self.running or h == p.shape[1] - 1:
                     r[:, h:h + 1] = self.objective(self.goal.flatten(3, 5), pred.flatten(3, 5).to(self.device)).cpu()
             out.append(r)
             del hist
@@ -100,6 +105,15 @@ def select_and_update(plans, reward_batches, mean, std, cutoff_n, view_weights, 
     return mean, std, returns[top.indices].mean(0)
 
 
+def final_plan(mean, plans, rewards, view_weights, final_selection):
+    """mpc_utils.cem's last returned mean: the fitted mean, or with final_selection='best' the best of `plans` by
+    the view-weighted return of `rewards` [n, rollout, V] (the candidates scored in the final iteration)."""
+    from app.robo_jepa.mpc.mpc_utils import select_final_plan
+    returns = rewards.sum(1)
+    w = view_weights or [1.0 / returns.shape[1]] * returns.shape[1]
+    return select_final_plan(mean, plans, (returns * torch.tensor(w)).sum(1), final_selection)
+
+
 def check_supported(world_size, goal_features):
     if world_size != 1:
         raise ValueError("planner_cem: only single-rank planning is supported")
@@ -112,23 +126,28 @@ def cem(world_model, wm_state, goal_features, *, running_cost=False,
         momentum_mean_gripper=0.0, momentum_std_gripper=0.25, samples=100, cutoff=0.95, use_gripper=False,
         maxnorm=0.05, view_weights=None, robot_init_std=0.05, gripper_init_std=0.10, maxgripper=0.10,
         objective=None, translation_only=True, num_batches=1, prev_actions=None, world_size=1,
-        device="cuda", use_cache=True, global_step=0, total_steps=100, **_unused):
+        device="cuda", use_cache=True, global_step=0, total_steps=100, proposal_distribution="legacy",
+        final_selection="mean", stage_cost_weight=0.0, **_unused):
     """mpc_utils.cem (single rank, single goal image), optionally with a running cost. Returns (rewards, means, stds)."""
     check_supported(world_size, goal_features)
+    if running_cost and stage_cost_weight:
+        raise ValueError("planner_cem: choose the running cost or the stage-cost blend, not both")
     rollout = min(rollout, total_steps - global_step)
     mean, std = init_mean_std(rollout, action_dim, prev_actions, robot_init_std, gripper_init_std, translation_only)
     n = num_batches * samples
     cutoff_n = int(cutoff) if cutoff > 1 else max(int(n * (1 - cutoff)), 3)
     scorer = Scorer(world_model, wm_state, goal_features, objective, samples, action_repeat, device, use_cache,
-                    running_cost)
+                    running_cost, stage_cost_weight)
     mean_list, std_list, rewards = [], [], []
     for _ in range(cem_steps):
         plans = sample_candidates(mean, std, rollout, samples, num_batches, translation_only, maxnorm, use_gripper,
-                                  maxgripper)
-        mean, std, elite_returns = select_and_update(plans, scorer(plans), mean, std, cutoff_n, view_weights,
+                                  maxgripper, proposal_distribution)
+        scored = scorer(plans)
+        mean, std, elite_returns = select_and_update(plans, scored, mean, std, cutoff_n, view_weights,
                                                      momentum_mean, momentum_std, momentum_mean_gripper,
                                                      momentum_std_gripper)
         mean_list.append(mean.clone())
         std_list.append(std.clone())
         rewards.append(elite_returns)
+    mean_list[-1] = final_plan(mean_list[-1], plans, scored, view_weights, final_selection)
     return rewards, mean_list, std_list
