@@ -44,6 +44,8 @@ Other model URLs and checkpoint steps are listed in the [original RoboJEPA READM
 
 ## 3. Run experiments
 
+For a concise account of the speed changes, success rates, and ongoing scaling study, see [BENCHMARK_SPEED_AND_SR.md](BENCHMARK_SPEED_AND_SR.md).
+
 ```bash
 python -m experiments run \
   --task obstacle_reach --model-size 1b --trials 10 \

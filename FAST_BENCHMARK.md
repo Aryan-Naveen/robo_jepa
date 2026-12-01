@@ -1,5 +1,7 @@
 # Fast ObstacleReach benchmark
 
+For the newer short-horizon CoffeeMachine configuration, 7/10→9/10 sample-budget comparison, and current follow-up study, see [Faster evaluation and feasible tasks](BENCHMARK_SPEED_AND_SR.md). This page preserves the earlier Toaster study.
+
 A full ObstacleReach evaluation (see [REPRODUCE_REPORTS.md](REPRODUCE_REPORTS.md)) takes too long to iterate on. At
 N = 64, 100M needs about 85 min for 10 episodes and 1B about 5 h. We wanted a setting that:
 
