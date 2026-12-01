@@ -39,15 +39,25 @@ premise is at fault. The `target 2N` and `target 4N` arms settle it — the targ
 **itself**, with no draft involved:
 
 **Quadrupling the search improves the plan by 1.3%, at 4x the cost, against a standard error of 5.8% of the
-mean.** Plan quality on this task is essentially insensitive to how many candidates CEM draws.
+mean** — measured as latent L1 to the goal frame on DROID clips.
+
+> **Correction, 2026-12-01.** An earlier version of this file read that sentence as "plan quality is essentially
+> insensitive to how many candidates CEM draws". That over-claims. Multy has since run the closed-loop version in
+> RoboCasa (5 seeds, fast benchmark) and finds 1B at N=32 reaching 17.2 cm mean final distance against 14.3 cm at
+> N=128 — a 17% gain from the same 4x widening, on the metric the project actually optimises. His result and this
+> one are not in conflict about the world; they are a measurement of how poorly **latent L1 on DROID tracks task
+> progress**, which is the same transfer gap Michal reports (rank correlation 0.80 on DROID, 0.26 in the
+> simulator). The claim this file supports is the narrow one: on DROID latents, 4x the search buys 1.3%. Whether
+> breadth pays in the simulator is answered by Multy's table, and the answer there is yes.
 
 So the draft was never the problem. At matched candidate count its filtering costs only 2.0% (128 candidates) and
 2.9% (256) — it is doing its job. The idea fails on its premise: the saving has nothing worth spending it on.
 
-This reproduces Multy's simulator ladder (N = 16 → 512, success flat at 1–3/10) **offline, in latent space, with
-the 1B target** — removing the simulator, the success threshold and the small model as explanations. Michal's
-`run_time_components.md` guessed it ("Search breadth isn't the bottleneck; prediction quality is the more likely
-limit"); this measures it directly.
+At the time this looked like Multy's simulator ladder (N = 16 → 512, success flat at 1–3/10) reproduced offline
+with the 1B target. His newer three-way run says otherwise: widening from N=32 to N=128 moves mean final distance
+17.2 → 14.3 cm while success stays 2/5 in every arm. Both can be true — the gain lives in seeds that get closer
+without crossing the 5 cm threshold, which a success count hides and a latent L1 on *different data* does not see
+either. The lesson is about the metrics, not about search.
 
 ## What does work, and it is not ours
 
