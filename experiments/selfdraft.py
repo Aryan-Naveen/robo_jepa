@@ -24,6 +24,7 @@ population) and `--population broad` draws widely (an early one).
 """
 
 import argparse
+import gc
 import json
 import sys
 from pathlib import Path
@@ -57,10 +58,10 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--model-size", required=True, choices=sorted(STEPS))
     p.add_argument("--models-dir", default="models")
-    p.add_argument("--candidates", type=int, default=64)
+    p.add_argument("--candidates", type=int, default=128)
     p.add_argument("--horizon", type=int, default=5)
     p.add_argument("--ctx-frames", type=int, default=4)
-    p.add_argument("--elites", type=int, default=16)
+    p.add_argument("--elites", type=int, default=32)
     p.add_argument("--population", default="converged", choices=["converged", "broad", "mixed"])
     p.add_argument("--spread", type=float, default=0.02)
     p.add_argument("--depths", default=None, help="comma list of k; default every 2 blocks")
@@ -102,27 +103,48 @@ def main():
                    true_act.to("cuda")).features.detach().float()
 
     def costs_at(k):
+        """Two cost vectors per depth.
+
+        `fixed` scores against the full-depth goal, which is what a drop-in draft must do: the planner's goal is
+        a fixed encoded image, identical for draft and target.
+        `own` scores against the goal this same truncated model produces. Any systematic distortion from
+        truncation then affects goal and predictions alike and cancels out of the difference.
+
+        The gap between the two is the point: it separates "this depth cannot rank" from "this depth ranks fine
+        but its latents do not live in the target's output space".
+        """
         setattr(parent, attr, nn.ModuleList(blocks[:k]))
+        own_goal = rollout(wm, planner_state(wm, 1, a.ctx_frames, seed=a.seed),
+                           true_act.to("cuda")).features.detach().float()
         st = planner_state(wm, a.candidates, a.ctx_frames, seed=a.seed)
         pred = rollout(wm, st, cand.to("cuda")).features.detach().float()
-        return (pred - goal).abs().flatten(1).mean(1).cpu()
+        c_fixed = (pred - goal).abs().flatten(1).mean(1).cpu()
+        c_own = (pred - own_goal).abs().flatten(1).mean(1).cpu()
+        offset = float((pred.mean(0) - goal.squeeze(0)).abs().mean())
+        del st, pred, own_goal       # each depth builds its own KV cache; without this they accumulate
+        gc.collect()
+        torch.cuda.empty_cache()
+        return c_fixed, c_own, offset
 
-    full = costs_at(depth)
+    full, full_own, _ = costs_at(depth)
     ks = [int(x) for x in a.depths.split(",")] if a.depths else list(range(2, depth, 2)) + [depth - 1]
     top = set(full.argsort()[:a.elites].tolist())
 
     rows = []
     print(f"\npopulation={a.population}  N={a.candidates}  M={a.elites}  depth={depth}")
-    print(f"{'k':>4} {'k/depth':>8} {'spearman':>9} {'elite_keep':>11} {'best_rank':>10} {'cascade':>8}")
+    print(f"{'k':>4} {'k/depth':>8} {'sp_fixed':>9} {'sp_own':>8} {'elite_keep':>11} "
+          f"{'best_rank':>10} {'offset':>8} {'cascade':>8}")
     for k in ks:
-        c = costs_at(k)
+        c, c_own, offset = costs_at(k)
         sp = spearman(c, full)
+        sp_own = spearman(c_own, full)
         keep = len(set(c.argsort()[:a.elites].tolist()) & top) / a.elites
         best_rank = int((full.argsort().argsort())[c.argmin()])
         cascade = k / depth + a.elites / a.candidates      # draft all N at depth k, target top M at full depth
-        rows.append({"k": k, "spearman": sp, "elite_keep": keep, "best_rank": best_rank, "cascade_cost": cascade})
-        print(f"{k:4d} {k/depth:8.2f} {sp:9.4f} {keep:11.2f} {best_rank:10d} {cascade:8.2f}"
-              + ("   <- cheaper than full" if cascade < 1.0 else ""), flush=True)
+        rows.append({"k": k, "spearman": sp, "spearman_own_goal": sp_own, "elite_keep": keep,
+                     "best_rank": best_rank, "offset_vs_goal": offset, "cascade_cost": cascade})
+        print(f"{k:4d} {k/depth:8.2f} {sp:9.4f} {sp_own:8.4f} {keep:11.2f} {best_rank:10d} "
+              f"{offset:8.4f} {cascade:8.2f}" + ("   <-" if cascade < 1.0 else ""), flush=True)
     setattr(parent, attr, nn.ModuleList(blocks))
 
     ok = [r for r in rows if r["cascade_cost"] < 1.0 and r["spearman"] >= 0.8]

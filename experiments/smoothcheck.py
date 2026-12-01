@@ -46,6 +46,8 @@ def main():
     p.add_argument("--synth", required=True)
     p.add_argument("--ref", default=None)
     p.add_argument("--alpha", type=float, default=0.7)
+    p.add_argument("--gain", action="store_true",
+                   help="also score a calibration taken straight from the preceding norm's gain |gamma|")
     p.add_argument("--out", default=None)
     a = p.parse_args()
 
@@ -65,6 +67,17 @@ def main():
     gratio = st.median([float((syn[n] / ref[n].clamp(min=1e-8)).median()) for n in names])
     print(f"{len(names)} smoothable layers;  global median ratio synth/droid = {gratio:.3f}\n")
 
+    def preceding_norm(name):
+        """SmoothQuant folds into the op that produces X. Where that op is a norm, its gain IS a per-channel
+        scale on the activation, so |gamma| is a calibration statistic that needs no data whatsoever."""
+        if name == "predictor_proj":
+            return "predictor_norm"
+        if name.endswith(("attn.qkv", "attn.q", "attn.kv")):
+            return name.rsplit(".", 2)[0] + ".norm1"
+        if name.endswith(("mlp.fc1", "mlp.fc3")):
+            return name.rsplit(".", 2)[0] + ".norm2"
+        return None          # attn.proj (V rows) and mlp.fc2 have no norm in front of them
+
     rows = []
     for n in names:
         lin = model.get_submodule(n)
@@ -73,8 +86,17 @@ def main():
         s_d = _scales(ref[n], wc, a.alpha).cpu()
         s_s = _scales(syn[n], wc, a.alpha).cpu()
         s_r = _scales(syn[n] / gratio, wc, a.alpha).cpu()
-        rows.append({"layer": n, "unsmoothed": peak(a_real), "droid": peak(a_real / s_d),
-                     "synth": peak(a_real / s_s), "synth_rescaled": peak(a_real / s_r)})
+        row = {"layer": n, "unsmoothed": peak(a_real), "droid": peak(a_real / s_d),
+               "synth": peak(a_real / s_s), "synth_rescaled": peak(a_real / s_r)}
+        nn_ = preceding_norm(n)
+        if a.gain and nn_ is not None:
+            try:
+                gamma = model.get_submodule(nn_).weight.detach().abs().float().cpu()
+                if gamma.numel() == a_real.numel():
+                    row["gain"] = peak(a_real / _scales(gamma, wc, a.alpha).cpu())
+            except AttributeError:
+                pass
+        rows.append(row)
 
     def med(k):
         return st.median([r[k] for r in rows])
@@ -85,6 +107,16 @@ def main():
     print("%10s %12.2f %10.2f %10.2f %14.2f" % ("worst", max(r["unsmoothed"] for r in rows),
                                                 max(r["droid"] for r in rows), max(r["synth"] for r in rows),
                                                 max(r["synth_rescaled"] for r in rows)))
+    g = [r for r in rows if "gain" in r]
+    if g:
+        mg = lambda k: st.median([r[k] for r in g])
+        print("\n%d layers have a norm in front of them (qkv / fc1 / predictor_proj):" % len(g))
+        print("%10s %12s %10s %10s %10s" % ("", "unsmoothed", "droid", "synth", "gain|gamma|"))
+        print("%10s %12.2f %10.2f %10.2f %10.2f" % ("median", mg("unsmoothed"), mg("droid"),
+                                                    mg("synth"), mg("gain")))
+        uu, dd, ss, gg = mg("unsmoothed"), mg("droid"), mg("synth"), mg("gain")
+        print("  on these layers: synth recovers %.0f%%, gain recovers %.0f%% of droid"
+              % (100 * (uu - ss) / (uu - dd), 100 * (uu - gg) / (uu - dd)))
     u, d, s = med("unsmoothed"), med("droid"), med("synth")
     print(f"\nreduction in peakedness, median layer:  droid {u/d:.2f}x   synth {u/s:.2f}x   "
           f"synth recovers {100*(u-s)/(u-d):.0f}% of what droid achieves")

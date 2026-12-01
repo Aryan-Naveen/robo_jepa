@@ -98,7 +98,12 @@ class FP8Linear(nn.Module):
                 x, (self.wq.to(x.dtype) * self.w_scale.to(x.dtype)),
                 None if self.bias is None else self.bias.to(x.dtype))
         inv = E4M3_MAX / af                  # stay in the input dtype: no fp32 materialisation
-        xq = (xf * inv).to(E4M3)
+        xq = xf * inv
+        if self.static:
+            # a frozen scale must saturate, not overflow: a later activation larger than the calibration
+            # amax would otherwise leave the e4m3 range and poison the rollout with inf/nan
+            xq = xq.clamp(-E4M3_MAX, E4M3_MAX)
+        xq = xq.to(E4M3)
         s = torch.full((), af / E4M3_MAX, dtype=torch.float32, device=xf.device)
         out = torch._scaled_mm(xq, self.wq.t(), scale_a=s, scale_b=self.w_scale,
                                out_dtype=self.out_dtype, use_fast_accum=self.fast_accum)
