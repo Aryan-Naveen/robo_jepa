@@ -198,10 +198,19 @@ def main():
                                   load_encoder=False, load_decoder=False, device=kwargs.get("device", "cuda"))
             draft.eval()
             draft.transition_model.requires_grad_(False)
+            draft_params = sum(p.numel() for p in draft.transition_model.parameters())  # before int8 swaps them out
+            draft_quant = os.environ.get("EXPERIMENT_CASCADE_DRAFT_QUANT", "none")
+            draft_smooth = apply_variant(draft.transition_model, draft_quant,
+                                         float(os.environ.get("EXPERIMENT_SMOOTH_ALPHA") or 0),
+                                         os.environ.get("EXPERIMENT_CASCADE_DRAFT_CALIB_STATS"))
+            print(f"[experiments] cascade draft variant {draft_quant}: {draft_smooth['quantized_linears']} linear "
+                  f"layers replaced", flush=True)
             draft.forward = recorder.wrap(draft.forward, "draft")
             cascade["draft"] = draft
             draft_info = {"cascade_draft_dir": os.environ["EXPERIMENT_CASCADE_DRAFT_DIR"],
-                          "cascade_draft_parameters": sum(p.numel() for p in draft.transition_model.parameters()),
+                          "cascade_draft_parameters": draft_params,
+                          "cascade_draft_quant": draft_quant,
+                          "cascade_draft_quantized_linears": draft_smooth["quantized_linears"],
                           "cascade_rescore": cascade["rescore"], "cascade_rescore_late": cascade["rescore_late"],
                           "cascade_late_from": cascade["late_from"]}
             print(f"[experiments] cascade: draft {draft_info['cascade_draft_parameters'] / 1e6:.0f}M parameters scores "

@@ -194,7 +194,8 @@ In RoboCasa runs: `run ... --model-size 1b --cascade-draft 100m --rescore 16` (`
 CEM draws its candidates exactly as `mpc_utils.cem` does; the draft gets its own KV-cached context by replaying the
 planner's warm-up steps. With `--rescore` ≥ `--samples` it matches the stock planner exactly. `--rescore-late M2
 --late-from i` re-scores M2 from CEM iteration i on. Draft forwards are recorded as module `draft` in
-`efficiency.json`/`summary.json`; planning time per decision includes them.
+`efficiency.json`/`summary.json`; planning time per decision includes them. The draft gets the target's `--quant`
+variant (SmoothQuant with its own `experiments/calib/droid_<draft>.pt`) and `--attn`.
 
 ## Execution and resume behavior
 

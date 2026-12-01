@@ -167,6 +167,10 @@ class ExperimentsTest(unittest.TestCase):
         self.assertEqual((c["cascade_draft"], c["rescore"], c["cascade_draft_weights"]),
                          ("100m", 16, "cooldown_100m_150k.pth.tar"))
         self.assertNotIn("cascade_draft", config())  # older configs still --resume
+        self.assertNotIn("cascade_draft_quant", c)  # fp target: fp draft
+        q = config("--samples", "64", "--cascade-draft", "100m", "--quant", "w8a8_smooth")
+        self.assertEqual(q["cascade_draft_quant"], "w8a8_smooth")  # the draft gets the target's variant
+        self.assertTrue(q["cascade_draft_calib_stats"].endswith("droid_100m.pt"))
         with self.assertRaises(ValueError):
             config("--samples", "16", "--cascade-draft", "100m", "--rescore", "16")
         with self.assertRaises(ValueError):

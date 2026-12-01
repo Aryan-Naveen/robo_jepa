@@ -251,6 +251,14 @@ def resolve(a):
         if not (draft_dir / weights).is_file():
             raise FileNotFoundError(f"Missing draft checkpoint: {draft_dir / weights}")
         c.update(cascade_draft=draft, rescore=rescore, cascade_draft_dir=str(draft_dir), cascade_draft_weights=weights)
+        if c.get("quant", "none") != "none":  # the draft gets the target's --quant variant (and --attn, a global patch)
+            c["cascade_draft_quant"] = c["quant"]
+            if c["quant"] == "w8a8_smooth":
+                draft_calib = ROOT / "experiments" / "calib" / f"droid_{draft}.pt"
+                if not draft_calib.exists():
+                    raise ValueError(f"no calibration stats {draft_calib} for the draft; create it with "
+                                     f"python -m experiments calibrate --model-size {draft}")
+                c["cascade_draft_calib_stats"] = str(draft_calib.resolve())
         if late_from is not None:
             c.update(rescore_late=rescore_late, late_from=late_from)
     for k in ("obstacle_class", "view_weights"):  # only recorded when set, so older configs still --resume
@@ -374,6 +382,8 @@ def run_trial(c, seed):
                EXPERIMENT_ATTN=c.get("attn", "sdpa"),
                EXPERIMENT_CASCADE_DRAFT_DIR=c.get("cascade_draft_dir", ""),
                EXPERIMENT_CASCADE_DRAFT_WEIGHTS=c.get("cascade_draft_weights", ""),
+               EXPERIMENT_CASCADE_DRAFT_QUANT=c.get("cascade_draft_quant", "none"),
+               EXPERIMENT_CASCADE_DRAFT_CALIB_STATS=c.get("cascade_draft_calib_stats", ""),
                EXPERIMENT_RESCORE=str(c.get("rescore", "")), EXPERIMENT_RESCORE_LATE=str(c.get("rescore_late", "")),
                EXPERIMENT_LATE_FROM=str(c.get("late_from", "")),
                EXPERIMENT_RUNNING_COST=str(int(c.get("running_cost", False))))
