@@ -157,6 +157,9 @@ def main():
         s = sub.add_parser(name)
         s.add_argument("--model-size", required=True)
         s.add_argument("--models-dir", default="models")
+        s.add_argument("--model-dir", default=None,
+                       help="the checkpoint directory itself, overriding the wm-scaling-<size>-norms convention")
+        s.add_argument("--weights", default=None, help="weights filename inside the checkpoint directory")
         s.add_argument("--candidates", type=int, default=64)
         s.add_argument("--horizon", type=int, default=5)
         s.add_argument("--ctx-frames", type=int, default=4, help="the target's context")
@@ -184,8 +187,9 @@ def main():
         raise SystemExit("--clips path given, but the encoded-clip reader is not validated yet: the DROID "
                          "holdout is staged and not yet converted or encoded. Run `smoke` until it is.")
 
-    wm, _ = load((Path(a.models_dir) / f"wm-scaling-{a.model_size}-norms").resolve(),
-                 f"cooldown_{a.model_size}_{STEPS[a.model_size]}.pth.tar", "none", False, None, None)
+    model_dir = Path(a.model_dir) if a.model_dir else Path(a.models_dir) / f"wm-scaling-{a.model_size}-norms"
+    weights = a.weights or f"cooldown_{a.model_size}_{STEPS[a.model_size]}.pth.tar"
+    wm, _ = load(model_dir.resolve(), weights, "none", False, None, None)
 
     results = {}
     for label, dv, dc in (("views 1 (half tokens)", a.draft_views, a.ctx_frames),

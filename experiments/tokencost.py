@@ -79,6 +79,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--model-size", required=True)
     p.add_argument("--models-dir", default="models")
+    p.add_argument("--model-dir", default=None,
+                   help="the checkpoint directory itself, overriding the wm-scaling-<size>-norms convention "
+                        "that bench.py assumes (checkouts laid out as wm-<size>, per scripts/evals/README.md, "
+                        "need this)")
+    p.add_argument("--weights", default=None, help="weights filename inside the checkpoint directory")
     p.add_argument("--samples", type=int, default=16, help="the planner's batch")
     p.add_argument("--horizon", type=int, default=5)
     p.add_argument("--ctx-list", default="4,2,1")
@@ -91,8 +96,9 @@ def main():
     from .bench import load
     from .runner import STEPS
 
-    wm, _ = load((Path(a.models_dir) / f"wm-scaling-{a.model_size}-norms").resolve(),
-                 f"cooldown_{a.model_size}_{STEPS[a.model_size]}.pth.tar", "none", False, None, None)
+    model_dir = Path(a.model_dir) if a.model_dir else Path(a.models_dir) / f"wm-scaling-{a.model_size}-norms"
+    weights = a.weights or f"cooldown_{a.model_size}_{STEPS[a.model_size]}.pth.tar"
+    wm, _ = load(model_dir.resolve(), weights, "none", False, None, None)
     tm = wm.transition_model
     per_view = tm.grid_height * tm.grid_width
 
