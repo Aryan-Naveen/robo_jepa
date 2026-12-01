@@ -1,0 +1,9 @@
+[
+  {
+    "source": "outputs/repro_20261201/msaa0_repeat_b_full/trial_00013/metrics.json",
+    "seed": 13,
+    "success": false,
+    "final_cm": 6.9905297816660354,
+    "wall_s": 215.15673015400534
+  }
+]
