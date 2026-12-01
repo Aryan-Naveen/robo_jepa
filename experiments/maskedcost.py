@@ -1,7 +1,11 @@
 # Copyright (c) 2026 RoboJEPA experiment contributors.
 # Licensed under the LICENSE file in the root directory of this source tree.
 
-"""Does the planner's cost function throw away the signal that orders candidates?
+"""UNUSED. P2 was dropped on 2026-11-30: it overlaps Multy's `--view-weights`, which landed in main the same
+evening (PR #3) and does the same thing one level coarser. Nothing here has been run and nothing imports it.
+Kept only as a record of the idea; `experiments/tokendraft.py` is the live work.
+
+Does the planner's cost function throw away the signal that orders candidates?
 
 Michal measures candidate-level speculation failing inside the simulator: the 22M draft's rank correlation with
 the 1B target is 0.26 there against 0.80 on DROID clips, and within a decision it decays from 0.58 on the first
