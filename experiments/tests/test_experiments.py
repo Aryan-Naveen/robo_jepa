@@ -434,6 +434,75 @@ class ExperimentsTest(unittest.TestCase):
             c = ladder(parser().parse_args(base + ["--cascade-draft", "22m", "--rescore", "64"]))[0]
         self.assertEqual((c["elites"], c["rescore"], c["samples"]), (16, 64, 256))
 
+    def test_surrogate_draft_option(self):
+        base = ["run", "--task", "obstacle_reach", "--model-size", "1b", "--samples", "256", "--output", "/tmp/x"]
+        c = ladder(parser().parse_args(base + ["--surrogate-draft", "--rescore", "64"]))[0]
+        self.assertEqual((c["surrogate_draft"], c["rescore"], c["elites"]), (True, 64, 16))
+        self.assertNotIn("cascade_draft", c)  # no second model
+        self.assertNotIn("surrogate_draft", ladder(parser().parse_args(base))[0])  # older configs still --resume
+        with self.assertRaises(ValueError):
+            ladder(parser().parse_args(base + ["--surrogate-draft", "--rescore", "256"]))
+        with self.assertRaises(ValueError):
+            ladder(parser().parse_args(base + ["--surrogate-draft", "--cascade-draft", "22m"]))
+
+    def test_surrogate_ranks_a_smooth_return(self):
+        """Fitted on 64 scored candidates of a noisy quadratic return in six dimensions, the regression finds most of
+        the best quarter of 256 new ones; with too few points it declines to rank."""
+        import torch
+        from experiments.surrogate_draft import Surrogate
+        g = torch.Generator().manual_seed(0)
+        optimum = torch.tensor([0.05, -0.02, 0.03, 0.0, 0.04, -0.03])
+        mix = torch.randn(6, 6, generator=g)
+
+        def returns(plans):
+            x = plans[:, :, :3].reshape(len(plans), -1) - optimum
+            return -((x @ mix) ** 2).sum(1) + 1e-4 * torch.randn(len(plans), generator=g)
+
+        def sample(n):
+            plans = torch.zeros(n, 2, 7)
+            plans[:, :, :3] = 0.07 * torch.randn(n, 2, 3, generator=g)
+            return plans
+
+        fitted = Surrogate()
+        self.assertIsNone(fitted.scores(sample(4)))
+        few = sample(8)
+        fitted.add(few, returns(few))
+        self.assertIsNone(fitted.scores(sample(4)))  # fewer points than parameters
+        seen = sample(56)
+        fitted.add(seen, returns(seen))
+        new = sample(256)
+        best = set(returns(new).topk(64).indices.tolist())
+        chosen = set(fitted.scores(new).topk(64).indices.tolist())
+        self.assertGreater(len(best & chosen) / 64, 0.8)
+
+    def test_surrogate_cascade_planner(self):
+        """With every candidate scored the surrogate cascade is the stock planner; with fewer, its first iteration
+        scores the first M candidates (those of a planner with N = M) and later ones are chosen by the regression."""
+        import torch
+        from experiments import planner_cem
+        from experiments.cascade_planner import cascade_cem
+        model, state, goal, objective = _mock_world_model()
+        team = dict(proposal_distribution="gaussian", final_selection="best", stage_cost_weight=0.5)
+        kw = dict(rollout=2, cem_steps=4, samples=8, cutoff=8, maxnorm=0.1, robot_init_std=0.1, momentum_std=0.3,
+                  objective=objective, device="cpu", total_steps=10, **team)
+        np.random.seed(5)
+        ref = planner_cem.cem(model, state, goal, num_batches=8, **kw)
+        np.random.seed(5)
+        out = cascade_cem(model, state, goal, draft=None, draft_state=None, surrogate=True, rescore=64, num_batches=8,
+                          **kw)
+        for a, b in zip(ref, out):
+            for x, y in zip(a, b):
+                self.assertTrue(torch.equal(x, y))
+        np.random.seed(5)
+        small = planner_cem.cem(model, state, goal, num_batches=4, **kw)  # N = 32
+        np.random.seed(5)
+        stats = []
+        out = cascade_cem(model, state, goal, draft=None, draft_state=None, surrogate=True, rescore=32, num_batches=8,
+                          stats=stats, **kw)
+        self.assertTrue(torch.equal(out[1][0], small[1][0]))  # first iteration: the first 32 of the 64 candidates
+        self.assertEqual([s["chosen_by"] for s in stats], ["order", "surrogate", "surrogate", "surrogate"])
+        self.assertEqual([s["rescored"] for s in stats], [32] * 4)
+
     def test_running_cost_scorer(self):
         """Final-step objective = mpc_utils.cem's single-goal scoring; the running cost also scores earlier steps."""
         import torch

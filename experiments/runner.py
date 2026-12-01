@@ -149,6 +149,10 @@ def parser():
                    help="w8a8_smooth: calibration stats (default experiments/calib/droid_<size>.pt)")
     r.add_argument("--cascade-draft", choices=STEPS, help="CEM candidate cascade: this smaller model scores all "
                    "candidates and the --model-size target re-scores only its top --rescore (experiments/cascade_planner.py)")
+    r.add_argument("--surrogate-draft", action="store_true",
+                   help="cascade without a draft model: a regression of the target's own scores on the action "
+                        "sequence, refitted every CEM iteration of a decision, picks the --rescore candidates the "
+                        "target scores (experiments/surrogate_draft.py)")
     r.add_argument("--rescore", type=positive, default=16, help="cascade: candidates the target re-scores per iteration")
     r.add_argument("--rescore-late", type=positive, help="cascade: re-scored candidates from CEM iteration --late-from on")
     r.add_argument("--late-from", type=int, help="cascade: first CEM iteration (0-based) that uses --rescore-late")
@@ -353,6 +357,13 @@ def resolve(a):
         c["attn"] = "sage"
     draft, rescore, rescore_late, late_from = (c.pop(k) for k in ("cascade_draft", "rescore", "rescore_late",
                                                                      "late_from"))
+    surrogate = c.pop("surrogate_draft")
+    if surrogate:
+        if draft or rescore_late is not None or late_from is not None:
+            raise ValueError("--surrogate-draft replaces --cascade-draft and takes --rescore only")
+        if rescore >= c["samples"]:
+            raise ValueError("--rescore must be below --samples")
+        c.update(surrogate_draft=True, rescore=rescore)
     if draft:  # only cascade runs record these, so older configs still --resume
         if (rescore_late is None) != (late_from is None):
             raise ValueError("--rescore-late and --late-from go together")
@@ -373,7 +384,7 @@ def resolve(a):
                 c["cascade_draft_calib_stats"] = str(draft_calib.resolve())
         if late_from is not None:
             c.update(rescore_late=rescore_late, late_from=late_from)
-    if draft:
+    if draft or surrogate:
         # the elites are the target's best among the candidates it re-scores: the same fraction of those, so that the
         # target still selects (with a quarter of N elites and a quarter of N re-scored, every one would be an elite)
         c["elites"] = elites(rescore, a.elite_fraction, a.min_elites)
@@ -507,6 +518,7 @@ def run_trial(c, seed):
                EXPERIMENT_QUANT=c.get("quant", "none"), EXPERIMENT_SMOOTH_ALPHA=str(c.get("smooth_alpha", "")),
                EXPERIMENT_CALIB_STATS=c.get("calib_stats", ""),
                EXPERIMENT_ATTN=c.get("attn", "sdpa"),
+               EXPERIMENT_SURROGATE_DRAFT=str(int(c.get("surrogate_draft", False))),
                EXPERIMENT_CASCADE_DRAFT_DIR=c.get("cascade_draft_dir", ""),
                EXPERIMENT_CASCADE_DRAFT_WEIGHTS=c.get("cascade_draft_weights", ""),
                EXPERIMENT_CASCADE_DRAFT_QUANT=c.get("cascade_draft_quant", "none"),

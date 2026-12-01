@@ -259,7 +259,13 @@ def main():
         from . import fast_planner
         fast_planner.apply()
     cascade = None
-    if os.environ.get("EXPERIMENT_CASCADE_DRAFT_DIR"):
+    surrogate = os.environ.get("EXPERIMENT_SURROGATE_DRAFT") == "1"
+    if surrogate:  # the draft is a regression on the target's own scores: no second model, no draft context
+        cascade = {"ctx": None, "draft": None, "iters": [], "rescore": int(os.environ["EXPERIMENT_RESCORE"]),
+                   "rescore_late": None, "late_from": None}
+        print(f"[experiments] cascade: a regression on the target's own scores picks the {cascade['rescore']} "
+              f"candidates it scores", flush=True)
+    elif os.environ.get("EXPERIMENT_CASCADE_DRAFT_DIR"):
         from . import cascade_planner
         cascade = {"ctx": cascade_planner.DraftContext(), "draft": None, "iters": [],
                    "rescore": int(os.environ["EXPERIMENT_RESCORE"]),
@@ -288,8 +294,8 @@ def main():
                   f"layers smoothed", flush=True)
         print(f"[experiments] predictor variant {quant}: {n_quantized} linear layers replaced", flush=True)
         wm.forward = recorder.wrap(wm.forward, "predictor")
-        draft_info = {}
-        if cascade is not None:
+        draft_info = {"cascade_draft": "surrogate", "cascade_rescore": cascade["rescore"]} if surrogate else {}
+        if cascade is not None and not surrogate:
             cascade["ctx"].target = wm
             draft = original_load(cls, os.environ["EXPERIMENT_CASCADE_DRAFT_DIR"],
                                   weights_filename=os.environ["EXPERIMENT_CASCADE_DRAFT_WEIGHTS"],
@@ -359,11 +365,13 @@ def main():
             else:
                 from .cascade_planner import cascade_cem
                 world_model, wm_state, goal = args[:3]
-                draft_state = cascade["ctx"].build(cascade["draft"], wm_state, kwargs.get("device", "cuda"))
+                draft_state = None if surrogate else cascade["ctx"].build(cascade["draft"], wm_state,
+                                                                          kwargs.get("device", "cuda"))
                 kwargs.pop("step_func", None)
                 result = cascade_cem(world_model, wm_state, goal, draft=cascade["draft"], draft_state=draft_state,
                                      rescore=cascade["rescore"], rescore_late=cascade["rescore_late"],
                                      late_from=cascade["late_from"], running_cost=running_cost, stats=cascade["iters"],
+                                     surrogate=surrogate,
                                      **kwargs)
             torch.cuda.synchronize()
             recorder.decisions.append({"index": recorder.decision, "global_step": kwargs.get("global_step"),
@@ -373,6 +381,8 @@ def main():
         finally:
             recorder.decision = None
             recorder.dump(stats)
+            if cascade is not None:  # per CEM iteration: how many candidates the target scored and who chose them
+                write_json(trial / "cascade.json", {"iterations": cascade["iters"]})
 
     WorldModel.load_pretrained = classmethod(load)
     mpc_utils.cem = cem

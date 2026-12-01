@@ -17,6 +17,9 @@ before calling CEM; those steps are recorded and replayed on the draft (`DraftCo
 the best sampled plan): the draft scores with the same objective as the target, and the best plan is the target's
 best among the candidates it re-scored in the final iteration.
 
+`run --surrogate-draft` replaces the draft model by a regression fitted on the target's own scores of this decision
+(experiments/surrogate_draft.py): no second model, no draft context.
+
 Limits: one rank, and a single goal image (no intermediate goals), which is what `experiments run` uses.
 """
 
@@ -70,7 +73,7 @@ class DraftContext:
 
 
 def cascade_cem(world_model, wm_state, goal_features, *, draft, draft_state, rescore, rescore_late=None,
-                late_from=None, running_cost=False,
+                late_from=None, running_cost=False, surrogate=False,
                 rollout=3, cem_steps=5, action_dim=7, action_repeat=1, momentum_mean=0.0, momentum_std=0.25,
                 momentum_mean_gripper=0.0, momentum_std_gripper=0.25, samples=100, cutoff=0.95, use_gripper=False,
                 maxnorm=0.05, view_weights=None, robot_init_std=0.05, gripper_init_std=0.10, maxgripper=0.10,
@@ -87,20 +90,36 @@ def cascade_cem(world_model, wm_state, goal_features, *, draft, draft_state, res
     cutoff_n = int(cutoff) if cutoff > 1 else max(int(n * (1 - cutoff)), 3)
     target_scorer = Scorer(world_model, wm_state, goal_features, objective, samples, action_repeat, device, use_cache,
                            running_cost, stage_cost_weight)
-    draft_scorer = Scorer(draft, draft_state, goal_features, objective, samples, action_repeat, device, use_cache,
-                          running_cost, stage_cost_weight)
+    if surrogate:
+        from .surrogate_draft import Surrogate
+        fitted = Surrogate()
+    else:
+        draft_scorer = Scorer(draft, draft_state, goal_features, objective, samples, action_repeat, device, use_cache,
+                              running_cost, stage_cost_weight)
     mean_list, std_list, rewards = [], [], []
     for step in range(cem_steps):
         m = rescore_late if (rescore_late is not None and late_from is not None and step >= late_from) else rescore
         plans = sample_candidates(mean, std, rollout, samples, num_batches, translation_only, maxnorm, use_gripper,
                                   maxgripper, proposal_distribution)
+        guess = None
         if m >= n:
             idx = torch.arange(n)
+        elif surrogate:
+            guess = fitted.scores(plans)  # None until enough candidates of this decision have been scored
+            idx = torch.arange(m) if guess is None else guess.topk(m).indices
         else:
             d = draft_scorer(plans).sum(1)  # [n, V] returns under the draft
             w = view_weights or [1.0 / d.shape[1]] * d.shape[1]
             idx = (d * torch.tensor(w)).sum(1).topk(m).indices
         kept, scored = plans[idx], target_scorer(plans[idx])
+        agreement = None
+        if surrogate:
+            w = view_weights or [1.0 / scored.shape[2]] * scored.shape[2]
+            truth = (scored.sum(1) * torch.tensor(w)).sum(1)
+            if guess is not None:  # how the regression ranked the candidates it chose, against the target's scores
+                ranks = torch.stack([guess[idx].argsort().argsort().double(), truth.argsort().argsort().double()])
+                agreement = float(torch.corrcoef(ranks)[0, 1])
+            fitted.add(kept, truth)
         mean, std, elite_returns = select_and_update(kept, scored, mean, std, cutoff_n,
                                                      view_weights, momentum_mean, momentum_std,
                                                      momentum_mean_gripper, momentum_std_gripper)
@@ -108,6 +127,8 @@ def cascade_cem(world_model, wm_state, goal_features, *, draft, draft_state, res
         std_list.append(std.clone())
         rewards.append(elite_returns)
         if stats is not None:
-            stats.append({"global_step": global_step, "iter": step, "rescored": len(idx)})
+            stats.append({"global_step": global_step, "iter": step, "rescored": len(idx),
+                          "chosen_by": "all" if m >= n else "draft" if not surrogate else
+                          "order" if guess is None else "surrogate", "surrogate_spearman_among_chosen": agreement})
     mean_list[-1] = final_plan(mean_list[-1], kept, scored, view_weights, final_selection)
     return rewards, mean_list, std_list
