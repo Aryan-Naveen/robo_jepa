@@ -1,0 +1,498 @@
+{
+  "original_msaa": {
+    "comparisons": [
+      {
+        "file": "cem_00.pt",
+        "field": "actions",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "cem_00.pt",
+        "field": "scores",
+        "identical": false,
+        "different_elements": 256,
+        "max_abs_difference": 0.00021922588348388672,
+        "mean_abs_difference": 3.230720176361501e-05
+      },
+      {
+        "file": "cem_00.pt",
+        "field": "elite_indices",
+        "identical": false,
+        "different_elements": 21,
+        "max_abs_difference": 210.0,
+        "mean_abs_difference": 37.71875
+      },
+      {
+        "file": "cem_00.pt",
+        "field": "goal",
+        "identical": false,
+        "different_elements": 499196,
+        "max_abs_difference": 0.03714156150817871,
+        "mean_abs_difference": 0.0004981185988137944
+      },
+      {
+        "file": "cem_00.pt",
+        "field": "features",
+        "identical": false,
+        "different_elements": 7987024,
+        "max_abs_difference": 0.12440681457519531,
+        "mean_abs_difference": 0.0005628206617102019
+      },
+      {
+        "file": "cem_01.pt",
+        "field": "actions",
+        "identical": false,
+        "different_elements": 541,
+        "max_abs_difference": 1.4901161193847656e-08,
+        "mean_abs_difference": 6.152244428189338e-10
+      },
+      {
+        "file": "cem_01.pt",
+        "field": "scores",
+        "identical": false,
+        "different_elements": 256,
+        "max_abs_difference": 0.00023503601551055908,
+        "mean_abs_difference": 3.499205922707915e-05
+      },
+      {
+        "file": "cem_01.pt",
+        "field": "elite_indices",
+        "identical": false,
+        "different_elements": 22,
+        "max_abs_difference": 229.0,
+        "mean_abs_difference": 31.6875
+      },
+      {
+        "file": "cem_01.pt",
+        "field": "goal",
+        "identical": false,
+        "different_elements": 499196,
+        "max_abs_difference": 0.03714156150817871,
+        "mean_abs_difference": 0.0004981185988137944
+      },
+      {
+        "file": "cem_01.pt",
+        "field": "features",
+        "identical": false,
+        "different_elements": 7987024,
+        "max_abs_difference": 0.12440681457519531,
+        "mean_abs_difference": 0.0005628206617102019
+      },
+      {
+        "file": "cem_02.pt",
+        "field": "actions",
+        "identical": false,
+        "different_elements": 703,
+        "max_abs_difference": 1.4901161193847656e-08,
+        "mean_abs_difference": 7.51340069525343e-10
+      },
+      {
+        "file": "cem_02.pt",
+        "field": "scores",
+        "identical": false,
+        "different_elements": 256,
+        "max_abs_difference": 0.0002272874116897583,
+        "mean_abs_difference": 3.220260259695351e-05
+      },
+      {
+        "file": "cem_02.pt",
+        "field": "elite_indices",
+        "identical": false,
+        "different_elements": 16,
+        "max_abs_difference": 224.0,
+        "mean_abs_difference": 22.25
+      },
+      {
+        "file": "cem_02.pt",
+        "field": "goal",
+        "identical": false,
+        "different_elements": 499196,
+        "max_abs_difference": 0.03714156150817871,
+        "mean_abs_difference": 0.0004981185988137944
+      },
+      {
+        "file": "cem_02.pt",
+        "field": "features",
+        "identical": false,
+        "different_elements": 7987024,
+        "max_abs_difference": 0.12440681457519531,
+        "mean_abs_difference": 0.0005628206617102019
+      },
+      {
+        "file": "cem_03.pt",
+        "field": "actions",
+        "identical": false,
+        "different_elements": 665,
+        "max_abs_difference": 1.4901161193847656e-08,
+        "mean_abs_difference": 1.21021262852342e-09
+      },
+      {
+        "file": "cem_03.pt",
+        "field": "scores",
+        "identical": false,
+        "different_elements": 256,
+        "max_abs_difference": 0.00019647181034088135,
+        "mean_abs_difference": 3.172457218170166e-05
+      },
+      {
+        "file": "cem_03.pt",
+        "field": "elite_indices",
+        "identical": false,
+        "different_elements": 31,
+        "max_abs_difference": 184.0,
+        "mean_abs_difference": 45.421875
+      },
+      {
+        "file": "cem_03.pt",
+        "field": "goal",
+        "identical": false,
+        "different_elements": 499196,
+        "max_abs_difference": 0.03714156150817871,
+        "mean_abs_difference": 0.0004981185988137944
+      },
+      {
+        "file": "cem_03.pt",
+        "field": "features",
+        "identical": false,
+        "different_elements": 7987024,
+        "max_abs_difference": 0.12440681457519531,
+        "mean_abs_difference": 0.0005628206617102019
+      },
+      {
+        "file": "encoder_00.pt",
+        "field": "input",
+        "identical": false,
+        "different_elements": 15,
+        "max_abs_difference": 0.017507076263427734,
+        "mean_abs_difference": 1.1297977632946438e-06
+      },
+      {
+        "file": "encoder_00.pt",
+        "field": "output",
+        "identical": false,
+        "different_elements": 499187,
+        "max_abs_difference": 0.0668191909790039,
+        "mean_abs_difference": 0.0017906609820126575
+      },
+      {
+        "file": "encoder_01.pt",
+        "field": "input",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "encoder_01.pt",
+        "field": "output",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "encoder_02.pt",
+        "field": "input",
+        "identical": false,
+        "different_elements": 12,
+        "max_abs_difference": 0.017507076263427734,
+        "mean_abs_difference": 9.038382106357151e-07
+      },
+      {
+        "file": "encoder_02.pt",
+        "field": "output",
+        "identical": false,
+        "different_elements": 499182,
+        "max_abs_difference": 0.20460844039916992,
+        "mean_abs_difference": 0.0020110353258772106
+      },
+      {
+        "file": "encoder_03.pt",
+        "field": "input",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "encoder_03.pt",
+        "field": "output",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      }
+    ],
+    "first_actions": [
+      [
+        0.01876046322286129,
+        -0.10705789178609848,
+        0.004291702061891556,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.015154015272855759,
+        -0.1185944527387619,
+        0.0102814557030797,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    ]
+  },
+  "zero_msaa": {
+    "comparisons": [
+      {
+        "file": "cem_00.pt",
+        "field": "actions",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "cem_00.pt",
+        "field": "scores",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "cem_00.pt",
+        "field": "elite_indices",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "cem_00.pt",
+        "field": "goal",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "cem_00.pt",
+        "field": "features",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "cem_01.pt",
+        "field": "actions",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "cem_01.pt",
+        "field": "scores",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "cem_01.pt",
+        "field": "elite_indices",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "cem_01.pt",
+        "field": "goal",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "cem_01.pt",
+        "field": "features",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "cem_02.pt",
+        "field": "actions",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "cem_02.pt",
+        "field": "scores",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "cem_02.pt",
+        "field": "elite_indices",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "cem_02.pt",
+        "field": "goal",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "cem_02.pt",
+        "field": "features",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "cem_03.pt",
+        "field": "actions",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "cem_03.pt",
+        "field": "scores",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "cem_03.pt",
+        "field": "elite_indices",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "cem_03.pt",
+        "field": "goal",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "cem_03.pt",
+        "field": "features",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "encoder_00.pt",
+        "field": "input",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "encoder_00.pt",
+        "field": "output",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "encoder_01.pt",
+        "field": "input",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "encoder_01.pt",
+        "field": "output",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "encoder_02.pt",
+        "field": "input",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "encoder_02.pt",
+        "field": "output",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "encoder_03.pt",
+        "field": "input",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      },
+      {
+        "file": "encoder_03.pt",
+        "field": "output",
+        "identical": true,
+        "different_elements": 0,
+        "max_abs_difference": 0.0,
+        "mean_abs_difference": 0.0
+      }
+    ],
+    "first_actions": [
+      [
+        0.018436599522829056,
+        -0.10919465124607086,
+        0.00629604235291481,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.018436599522829056,
+        -0.10919465124607086,
+        0.00629604235291481,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    ]
+  }
+}

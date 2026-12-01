@@ -47,6 +47,8 @@ import robots.robocasa.object_push_kitchen  # noqa: F401
 
 def main():
     parser = ArgumentParser(description="RoboCasa simulation environment server for robo_jepa")
+    parser.add_argument("--render-samples", type=int, choices=[0, 2, 4, 8], default=None,
+                        help="Offscreen MSAA samples; 0 disables multisampling")
     parser.add_argument("--defer-camera-rendering", action="store_true",
                         help="Render cameras only for returned planner observations")
     parser.add_argument("--host", type=str, default="0.0.0.0")
@@ -551,6 +553,7 @@ def main():
         )
 
     env = RoboCasaEnv(
+        render_samples=args.render_samples,
         defer_camera_rendering=args.defer_camera_rendering,
         task_name=args.task_name,
         camera_names=args.camera_names,

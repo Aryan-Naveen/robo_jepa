@@ -47,6 +47,14 @@ For the easier 10/10 variant, use `bash reports/reach_scaling_20261201/reproduce
 
 ## Current wrist-camera and scaling study
 
+**Reproducibility update:** this study is paused while validating a rendering
+fix. The historical 9/10 did not reproduce consistently. Repeated renders of an
+unchanged scene varied by a few pixels with MSAA enabled, affecting CEM choices.
+`--render-samples 0` removes the observed pixel variation; full-episode paired
+verification is underway. Historical SR values above are measured results, not
+guarantees for a rerun or for this new rendering setting. See the
+[investigation and evidence](reports/reproducibility_20261201/README.md).
+
 A new, bounded **five-hour study is in progress; its results are not yet included above**. It first compares wrist objective weights **0%, 10%, and 20%** on fixed task seeds, then validates promising choices across all ten. Multy’s non-speculative results motivate the camera-weight test: 0.8/0.2 improved mean final distance on his Toaster benchmark, although SR remained 2/5. We will retain successes from small models as well as failures and will not change task geometry to manufacture a scaling trend.
 
 After selecting a fixed camera weighting, the plan is a paired **model-size × CEM-sample** grid: 100M, 300M, and 1B as the core, with 4B subject to remaining time; sample counts **16, 64, 256**. Plots will include success, final distances, progress and trajectories, time to success, wall/planning latency, encoder/predictor calls, throughput, and recorded memory metrics. Missing measurements will be labeled rather than filled with invented values. FLOP profiling, if completed, will be separated from timing runs. No speculative decoding or draft-model cascade is included, and task geometry and the 5 cm final-success threshold remain fixed.

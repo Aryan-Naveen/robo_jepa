@@ -464,6 +464,25 @@ def _pack_robocasa_proprio(obs_dict, base_pos_world=None, R_wb=None, base_quat_x
     return np.concatenate([base_pos_world, base_quat_xyzw, ee_pos_rel, ee_rot_rel_quat[:3], gripper])
 
 
+def _configure_render_samples(sim, samples):
+    """Rebuild an offscreen framebuffer only when its requested MSAA count changes.
+
+    On the benchmark RTX 5090, multisampling can change a handful of pixels
+    between renders of an unchanged scene. Zero samples avoids that observed
+    source of nondeterminism. This changes edge appearance, not simulator state.
+    Reset can replace the context, so check the current context each observation.
+    """
+    if samples is None:
+        return
+    context = sim._render_context_offscreen
+    if sim.model.vis.quality.offsamples == samples and context.con.offSamples == samples:
+        return
+    sim.model.vis.quality.offsamples = samples
+    context.gl_ctx.make_current()
+    context.con.free()
+    context._set_mujoco_context_and_buffers()
+
+
 class RoboCasaEnv:
     """Thin RoboCasa wrapper that consumes WM-aligned action chunks."""
 
@@ -487,6 +506,7 @@ class RoboCasaEnv:
         kitchen_split="pretrain",
         layout_and_style_ids=None,
         defer_camera_rendering=False,
+        render_samples=None,
     ):
         if camera_names is None:
             camera_names = ["robot0_agentview_left"]
@@ -505,6 +525,7 @@ class RoboCasaEnv:
         # sensors otherwise render unused images during controller substeps and
         # force-updated pose queries. Keep this opt-in for reproducibility.
         self._defer_camera_rendering = bool(defer_camera_rendering)
+        self._render_samples = render_samples
         self._chunk_size = int(chunk_size)
         self._lock_base_in_arm_mode = bool(lock_base_in_arm_mode)
         # Selects the merge_components branch used by ``_components_to_chunk``.
@@ -982,6 +1003,7 @@ class RoboCasaEnv:
         W = self._config["camera_width"]
         sim = self._env.sim
         sim.forward()  # ensure kinematics consistent with current qpos
+        _configure_render_samples(sim, self._render_samples)
         img_dict = {}
         for idx, cam_name in enumerate(self._config["camera_names"]):
             img = sim.render(height=H, width=W, camera_name=cam_name)[::-1].copy()

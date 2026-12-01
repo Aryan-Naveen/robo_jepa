@@ -77,6 +77,8 @@ def parser():
     r.add_argument("--model-size", type=str.lower, choices=STEPS, default="300m")
     r.add_argument("--preset", choices=PRESETS, help="legacy: previous defaults; smoke/full: historical evaluation presets")
     r.add_argument("--trials", type=positive, help="episodes per candidate count (ObstacleReach: 10; legacy: 3)")
+    r.add_argument("--render-samples", type=int, choices=[0, 2, 4, 8],
+                   help="Offscreen MSAA samples; 0 disables multisampling for reproducible camera pixels")
     r.add_argument("--defer-camera-rendering", action="store_true",
                    help="skip unused simulator camera observations inside controller substeps")
     r.add_argument("--seed", type=int, default=0, help="first task/planner seed; incremented for each trial")
@@ -316,6 +318,8 @@ def resolve(a):
     c["embodiment_id"] = 3
     if not c["defer_camera_rendering"]:
         c.pop("defer_camera_rendering")
+    if c["render_samples"] is None:
+        c.pop("render_samples")
     if c["obstacle_direction"] == "random":
         c.pop("obstacle_direction")
     if c["obstacle_endpoint_below_top"] is None:
@@ -334,6 +338,8 @@ def commands(c, trial):
               "--blocking_control", "--blocking_pos_tol", "0.001", "--blocking_max_steps", "200"]
     if c.get("defer_camera_rendering"):
         server += ["--defer-camera-rendering"]
+    if "render_samples" in c:
+        server += ["--render-samples", str(c["render_samples"])]
     if "obstacle_endpoint_below_top" in c:
         server += ["--obstacle-endpoint-below-top", str(c["obstacle_endpoint_below_top"])]
     if "obstacle_direction" in c:
