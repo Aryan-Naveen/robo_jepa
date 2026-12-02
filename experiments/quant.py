@@ -15,9 +15,17 @@ of 8; norms, embeddings, attention softmax and the KV cache stay in floating poi
               Inductor emits a fused Triton int8 GEMM. The fast variant (~8-9% faster predictor steps at 50M/100M)
   w8a8_fake   same numerics as w8a8 simulated in fp32: isolates rounding error from kernel speed
 
+Simulated bit widths (accuracy only: computed in fp32, so no speed or memory number; stock PyTorch has no GEMM
+narrower than int8):
+  w8a4_fake     8-bit weights per output channel, 4-bit activations per token (symmetric, dynamic)
+  w8a4_smooth   the SmoothQuant scaling of w8a8_smooth (experiments/smoothquant.py), then w8a4_fake
+  quarot_*      QuaRot rotations, then simulated weights / activations / KV cache (experiments/quarot.py)
+
 r = S * q, S = max|r| / 127, q = clamp(round(r / S), -128, 127). Ported from the course workspace's tinyml/quant.py.
 """
 
+
+import re
 
 import torch
 import torch.nn as nn
@@ -95,6 +103,46 @@ class W8A8FakeLinear(_QLinearBase):
         return y.to(out_dtype).reshape(*shape[:-1], self.out_features)
 
 
+def fake_quant_per_token(x: torch.Tensor, bits: int):
+    """Symmetric per-token dynamic quantization simulated in floating point: every row of x [..., K] is rounded to
+    the 2**bits-level grid whose step is max|row| / (2**(bits-1) - 1). Returns fp32 (fp64 for fp64 input)."""
+    qmax = 2 ** (bits - 1) - 1
+    x = x if x.dtype == torch.float64 else x.float()
+    scale = x.abs().amax(dim=-1, keepdim=True).clamp(min=1e-8) / qmax
+    return torch.clamp(torch.round(x / scale), -qmax - 1, qmax) * scale
+
+
+def fake_quant_per_channel(w: torch.Tensor, bits: int):
+    """Symmetric per-output-channel weight quantization simulated in floating point: w [out, in] -> fp32 (fp64
+    for fp64 input)."""
+    qmax = 2 ** (bits - 1) - 1
+    w = w.detach() if w.dtype == torch.float64 else w.detach().float()
+    scale = w.abs().amax(dim=1, keepdim=True).clamp(min=1e-8) / qmax
+    return torch.clamp(torch.round(w / scale), -qmax - 1, qmax) * scale
+
+
+class FakeQuantLinear(nn.Module):
+    """A linear layer with `w_bits` weights (per output channel) and `a_bits` activations (per token), simulated in
+    fp32. W8A8 gives the numerics of the int8 kernel (w8a8_fake); narrower widths have no kernel in stock PyTorch.
+    Bits >= 16 leave that side in floating point."""
+
+    def __init__(self, lin: nn.Linear, w_bits=8, a_bits=8):
+        super().__init__()
+        self.in_features, self.out_features = lin.in_features, lin.out_features
+        self.w_bits, self.a_bits = w_bits, a_bits
+        w = lin.weight.data if lin.weight.dtype == torch.float64 else lin.weight.data.float()
+        self.register_buffer("weight", fake_quant_per_channel(w, w_bits) if w_bits < 16 else w.clone())
+        self.register_buffer("bias", None if lin.bias is None else lin.bias.data.to(w.dtype).clone())
+
+    def forward(self, x):
+        with torch.autocast(x.device.type, enabled=False):  # the caller's half-precision autocast would add its own error
+            xq = fake_quant_per_token(x, self.a_bits) if self.a_bits < 16 else x
+            return F.linear(xq.to(self.weight.dtype), self.weight, self.bias).to(x.dtype)
+
+    def extra_repr(self):
+        return f"in={self.in_features}, out={self.out_features}, W{self.w_bits}A{self.a_bits} (simulated)"
+
+
 import torch._dynamo
 torch._dynamo.config.cache_size_limit = 256  # one static graph per (layer shape, token count)
 
@@ -132,8 +180,12 @@ class W8A8FusedLinear(_QLinearBase):
 MODES = {"w8a16": W8A16Linear, "w8a8": W8A8Linear, "w8a8_fake": W8A8FakeLinear, "w8a8_fused": W8A8FusedLinear}
 
 
-def quantize_model(model: nn.Module, mode: str, skip=()):
-    """Replace nn.Linear submodules in place. Returns the list of replaced module names."""
+SIMULATED = re.compile(r"^w(\d+)a(\d+)_(fake|smooth)$")
+
+
+def quantize_model(model: nn.Module, mode: str, skip=(), factory=None):
+    """Replace nn.Linear submodules in place. Returns the list of replaced module names. `factory` (a callable
+    nn.Linear -> module) overrides the class of `mode`."""
     if mode == "none":
         return []
     if mode == "fp16":
@@ -141,7 +193,7 @@ def quantize_model(model: nn.Module, mode: str, skip=()):
             if isinstance(m, nn.Linear):
                 m.half()
         return [n for n, m in model.named_modules() if isinstance(m, nn.Linear)]
-    cls = MODES[mode]
+    cls = factory or MODES[mode]
     replaced = []
     for name, module in list(model.named_modules()):
         for child_name, child in list(module.named_children()):
@@ -157,7 +209,25 @@ def quantize_model(model: nn.Module, mode: str, skip=()):
 def apply_variant(model: nn.Module, quant: str, smooth_alpha=None, calib_stats=None):
     """Apply a `--quant` variant to the predictor in place; `w8a8_smooth` first applies SmoothQuant scaling
     (experiments/smoothquant.py) with calibration stats `calib_stats` (a .pt path). Returns metadata for
-    hardware.json."""
+    hardware.json. The variant's kernel is checked first (experiments/kernels.py): if it does not run on this
+    machine the model is left untouched and KernelUnavailable is raised."""
+    from . import kernels
+    reason = kernels.quant_error(quant) if kernels._probe_device() else None
+    if reason:
+        raise kernels.KernelUnavailable(f"--quant {quant} is unavailable on this machine: {reason}. No other kernel "
+                                        f"is substituted.")
+    quant, embed_bits = split_embed_bits(quant)
+    if embed_bits is not None:
+        if not (quant.startswith("quarot") or SIMULATED.match(quant)):
+            raise ValueError(f"the _e<bits> suffix needs a simulated variant, not {quant!r}")
+        kernels.note(quant=f"{quant}_e{embed_bits}")
+        info = _apply_simulated(model, quant, smooth_alpha, calib_stats)
+        model.predictor_embed.a_bits = embed_bits
+        info["embed_activation_bits"] = embed_bits
+        return info
+    kernels.note(quant=quant)
+    if quant.startswith("quarot") or (SIMULATED.match(quant) and quant not in ("w8a8_fake", "w8a8_smooth")):
+        return _apply_simulated(model, quant, smooth_alpha, calib_stats)
     info = {}
     if quant == "w8a8_smooth":
         from .smoothquant import smooth_model
@@ -166,6 +236,36 @@ def apply_variant(model: nn.Module, quant: str, smooth_alpha=None, calib_stats=N
         quant = "w8a8_fused"
     info["quantized_linears"] = len(quantize_model(model, quant))
     return info
+
+
+EMBED_BITS = re.compile(r"^(.+)_e(\d+)$")
+
+
+def split_embed_bits(quant):
+    """`<variant>_e<bits>` -> (variant, bits): the activation bits of `predictor_embed`, the layer that reads the
+    encoder features (16 = floating point). No method reshapes that input: SmoothQuant has no norm in front of it to
+    fold into and QuaRot's rotation starts at the residual stream."""
+    m = EMBED_BITS.match(quant)
+    return (m.group(1), int(m.group(2))) if m else (quant, None)
+
+
+def _apply_simulated(model, quant, smooth_alpha, calib_stats):
+    """The floating-point imitations: QuaRot, and W<w>A<a> plain or after SmoothQuant scaling."""
+    info = {}
+    if quant.startswith("quarot"):
+        from .quarot import apply_quarot
+        return apply_quarot(model, quant)
+    sim = SIMULATED.match(quant)
+    if sim:
+        w_bits, a_bits = int(sim.group(1)), int(sim.group(2))
+        if sim.group(3) == "smooth":
+            from .smoothquant import smooth_model
+            smoothed = smooth_model(model, torch.load(calib_stats), smooth_alpha)
+            info = {"smooth_alpha": smooth_alpha, "calib_stats": str(calib_stats), "smoothed_linears": len(smoothed)}
+        replaced = quantize_model(model, quant, factory=lambda lin: FakeQuantLinear(lin, w_bits, a_bits))
+        info.update(quantized_linears=len(replaced), weight_bits=w_bits, activation_bits=a_bits, simulated=True)
+        return info
+    raise ValueError(f"not a simulated variant: {quant!r}")
 
 
 def model_size_bytes(model: nn.Module):

@@ -1,0 +1,30 @@
+{
+ "22M + 1B at N = 16": {
+  "episodes": 60,
+  "reached": 31,
+  "mean_cm": 8.040025822969687,
+  "median_cm": 4.880025434876478,
+  "planning_s_per_decision": 0.5220541294213035,
+  "target_s_per_decision": 0.39819534335450346,
+  "draft_s_per_decision": 0.1679429253170383,
+  "peak_gib": 10.62961196899414
+ },
+ "1B alone at N = 9": {
+  "episodes": 60,
+  "reached": 15,
+  "mean_cm": 11.288796332301464,
+  "median_cm": 7.021622452238663,
+  "planning_s_per_decision": 0.5104095832823077,
+  "target_s_per_decision": 0.5520168694104844,
+  "draft_s_per_decision": 0.0,
+  "peak_gib": 9.940545082092285,
+  "paired": {
+   "n": 60,
+   "mean": 3.2487705093317762,
+   "lo": 0.706062042073362,
+   "hi": 5.76261739006521,
+   "reached_fewer": 16,
+   "verdict": "loses"
+  }
+ }
+}

@@ -13,8 +13,11 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-QUANT_MODES = ("none", "fp16", "w8a16", "w8a8", "w8a8_fused", "w8a8_fake", "w8a8_smooth")
-INT8_MODES = ("w8a16", "w8a8", "w8a8_fused", "w8a8_fake", "w8a8_smooth")
+# Simulated in floating point (accuracy only; experiments/quant.py, experiments/quarot.py, experiments/kernels.py)
+SIMULATED_MODES = ("w8a4_fake", "w8a4_smooth", "quarot_fp", "quarot_w8a8", "quarot_w8a4", "quarot_w8a8_kv8",
+                   "quarot_w8a4_kv4", "quarot_w4a4_kv4")
+QUANT_MODES = ("none", "fp16", "w8a16", "w8a8", "w8a8_fused", "w8a8_fake", "w8a8_smooth") + SIMULATED_MODES
+INT8_MODES = ("w8a16", "w8a8", "w8a8_fused", "w8a8_fake", "w8a8_smooth") + SIMULATED_MODES
 STEPS = {"22m": "150k", "50m": "120k", "100m": "150k", "300m": "300k", "1b": "300k", "2b": "450k", "4b": "450k", "8b": "300k"}
 TASKS = ("reach", "object_reach", "obstacle_reach", "push")
 # Presets fill only the options left unset on the command line.
@@ -149,10 +152,19 @@ def parser():
                    help="w8a8_smooth: calibration stats (default experiments/calib/droid_<size>.pt)")
     r.add_argument("--cascade-draft", choices=STEPS, help="CEM candidate cascade: this smaller model scores all "
                    "candidates and the --model-size target re-scores only its top --rescore (experiments/cascade_planner.py)")
+    r.add_argument("--cascade-draft-checkpoint", type=Path,
+                   help="cascade: load the draft from this directory (config.json, world_model.pth.tar) instead of "
+                        "the released --cascade-draft file, e.g. a distilled draft (experiments/distill.py)")
+    r.add_argument("--cascade-draft-quant", choices=QUANT_MODES,
+                   help="cascade: the draft's predictor variant (default: the target's --quant)")
     r.add_argument("--surrogate-draft", action="store_true",
                    help="cascade without a draft model: a regression of the target's own scores on the action "
                         "sequence, refitted every CEM iteration of a decision, picks the --rescore candidates the "
                         "target scores (experiments/surrogate_draft.py)")
+    r.add_argument("--save-contexts", action="store_true",
+                   help="target-only planner: save what every planning decision started from, the candidates of each "
+                        "CEM iteration and the target's rewards for them in <trial>/contexts.pt (distillation data "
+                        "and ranking agreement; experiments/distill.py, experiments/agreement.py)")
     r.add_argument("--rescore", type=positive, default=16, help="cascade: candidates the target re-scores per iteration")
     r.add_argument("--rescore-late", type=positive, help="cascade: re-scored candidates from CEM iteration --late-from on")
     r.add_argument("--late-from", type=int, help="cascade: first CEM iteration (0-based) that uses --rescore-late")
@@ -344,7 +356,7 @@ def resolve(a):
     elif c["quant"] == "none":
         raise ValueError("--quant-load-cpu requires --quant other than none")
     smooth_alpha, calib = c.pop("smooth_alpha"), c.pop("calib_stats")
-    if c["quant"] == "w8a8_smooth":  # only smooth runs record these, so older configs still --resume
+    if c["quant"].endswith("_smooth"):  # only smooth runs record these, so older configs still --resume
         calib = calib or ROOT / "experiments" / "calib" / f"droid_{a.model_size}.pt"
         if not calib.exists():
             raise ValueError(f"no calibration stats {calib}; available sizes: "
@@ -358,6 +370,15 @@ def resolve(a):
     draft, rescore, rescore_late, late_from = (c.pop(k) for k in ("cascade_draft", "rescore", "rescore_late",
                                                                      "late_from"))
     surrogate = c.pop("surrogate_draft")
+    draft_checkpoint, draft_quant = c.pop("cascade_draft_checkpoint"), c.pop("cascade_draft_quant")
+    if (draft_checkpoint is not None or draft_quant is not None) and not draft:
+        raise ValueError("--cascade-draft-checkpoint and --cascade-draft-quant need --cascade-draft")
+    if not c.pop("save_contexts"):  # only recording runs carry it, so older configs still --resume
+        pass
+    elif draft or surrogate or c.get("running_cost"):
+        raise ValueError("--save-contexts records the target-only planner (no cascade, no --running-cost)")
+    else:
+        c["save_contexts"] = True
     if surrogate:
         if draft or rescore_late is not None or late_from is not None:
             raise ValueError("--surrogate-draft replaces --cascade-draft and takes --rescore only")
@@ -371,12 +392,16 @@ def resolve(a):
             raise ValueError("--rescore (and --rescore-late) must be below --samples")
         draft_dir = Path(c["models_dir"]) / f"wm-scaling-{draft}-norms"
         weights = f"cooldown_{draft}_{STEPS[draft]}.pth.tar"
+        if draft_checkpoint is not None:  # only such runs record it, so older configs still --resume
+            draft_dir, weights = draft_checkpoint.expanduser().resolve(), "world_model.pth.tar"
+            c["cascade_draft_checkpoint"] = str(draft_dir)
         if not (draft_dir / weights).is_file():
             raise FileNotFoundError(f"Missing draft checkpoint: {draft_dir / weights}")
         c.update(cascade_draft=draft, rescore=rescore, cascade_draft_dir=str(draft_dir), cascade_draft_weights=weights)
-        if c.get("quant", "none") != "none":  # the draft gets the target's --quant variant (and --attn, a global patch)
-            c["cascade_draft_quant"] = c["quant"]
-            if c["quant"] == "w8a8_smooth":
+        # the draft gets the target's --quant variant unless --cascade-draft-quant sets its own (--attn is a global patch)
+        if (draft_quant or c.get("quant", "none")) != "none":
+            c["cascade_draft_quant"] = draft_quant or c["quant"]
+            if c["cascade_draft_quant"].endswith("_smooth"):
                 draft_calib = ROOT / "experiments" / "calib" / f"droid_{draft}.pt"
                 if not draft_calib.exists():
                     raise ValueError(f"no calibration stats {draft_calib} for the draft; create it with "
@@ -526,6 +551,7 @@ def run_trial(c, seed):
                EXPERIMENT_RESCORE=str(c.get("rescore", "")), EXPERIMENT_RESCORE_LATE=str(c.get("rescore_late", "")),
                EXPERIMENT_LATE_FROM=str(c.get("late_from", "")),
                EXPERIMENT_RUNNING_COST=str(int(c.get("running_cost", False))),
+               EXPERIMENT_CONTEXTS=str(int(c.get("save_contexts", False))),
                EXPERIMENT_PROPOSAL_DISTRIBUTION=c.get("proposal_distribution", "legacy"),
                EXPERIMENT_FINAL_SELECTION=c.get("final_selection", "mean"),
                EXPERIMENT_STAGE_COST_WEIGHT=str(c.get("stage_cost_weight", 0.0)))

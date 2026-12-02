@@ -127,8 +127,9 @@ def cem(world_model, wm_state, goal_features, *, running_cost=False,
         maxnorm=0.05, view_weights=None, robot_init_std=0.05, gripper_init_std=0.10, maxgripper=0.10,
         objective=None, translation_only=True, num_batches=1, prev_actions=None, world_size=1,
         device="cuda", use_cache=True, global_step=0, total_steps=100, proposal_distribution="legacy",
-        final_selection="mean", stage_cost_weight=0.0, **_unused):
-    """mpc_utils.cem (single rank, single goal image), optionally with a running cost. Returns (rewards, means, stds)."""
+        final_selection="mean", stage_cost_weight=0.0, trace=None, **_unused):
+    """mpc_utils.cem (single rank, single goal image), optionally with a running cost. Returns (rewards, means, stds).
+    `trace` (a list) receives every iteration's candidates [n, rollout, 7] and rewards [n, rollout, V]."""
     check_supported(world_size, goal_features)
     if running_cost and stage_cost_weight:
         raise ValueError("planner_cem: choose the running cost or the stage-cost blend, not both")
@@ -143,6 +144,8 @@ def cem(world_model, wm_state, goal_features, *, running_cost=False,
         plans = sample_candidates(mean, std, rollout, samples, num_batches, translation_only, maxnorm, use_gripper,
                                   maxgripper, proposal_distribution)
         scored = scorer(plans)
+        if trace is not None:
+            trace.append({"plans": plans.clone(), "rewards": scored.clone()})
         mean, std, elite_returns = select_and_update(plans, scored, mean, std, cutoff_n, view_weights,
                                                      momentum_mean, momentum_std, momentum_mean_gripper,
                                                      momentum_std_gripper)

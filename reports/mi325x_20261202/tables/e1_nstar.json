@@ -1,0 +1,687 @@
+{
+ "sweeps": [
+  "outputs/e1",
+  "outputs/e1r"
+ ],
+ "per_obstacle": {
+  "Accessory": {
+   "2": {
+    "episodes": 20,
+    "reached": 0,
+    "mean_cm": 27.923060854081342,
+    "lo": 23.65862032671903,
+    "hi": 32.18061734827012,
+    "median_cm": 25.239112590972663,
+    "planning_s_per_decision": 0.43231144464807586
+   },
+   "4": {
+    "episodes": 20,
+    "reached": 3,
+    "mean_cm": 14.109665377554501,
+    "lo": 10.015065462578372,
+    "hi": 18.932041183343607,
+    "median_cm": 11.7671270037423,
+    "planning_s_per_decision": 0.4376488099369453
+   },
+   "6": {
+    "episodes": 20,
+    "reached": 3,
+    "mean_cm": 11.296260304777553,
+    "lo": 7.902386680653746,
+    "hi": 15.443364887628638,
+    "median_cm": 7.323666521049287,
+    "planning_s_per_decision": 0.43906613245781045
+   },
+   "8": {
+    "episodes": 20,
+    "reached": 9,
+    "mean_cm": 7.113542861972602,
+    "lo": 4.74097099464329,
+    "hi": 10.413657523849995,
+    "median_cm": 6.027086848939305,
+    "planning_s_per_decision": 0.4819751197908772
+   },
+   "10": {
+    "episodes": 20,
+    "reached": 12,
+    "mean_cm": 5.323569605594357,
+    "lo": 4.072876124208383,
+    "hi": 6.756954081902914,
+    "median_cm": 4.59128164997258,
+    "planning_s_per_decision": 0.5782903366867685
+   },
+   "12": {
+    "episodes": 20,
+    "reached": 10,
+    "mean_cm": 5.867734822353945,
+    "lo": 4.355986720057501,
+    "hi": 7.482770424666667,
+    "median_cm": 5.09208007952386,
+    "planning_s_per_decision": 0.5768111572688213
+   },
+   "14": {
+    "episodes": 20,
+    "reached": 9,
+    "mean_cm": 7.285714169781147,
+    "lo": 4.769175283711295,
+    "hi": 10.297336593949158,
+    "median_cm": 5.507872476274099,
+    "planning_s_per_decision": 0.5825281031546183
+   },
+   "16": {
+    "episodes": 20,
+    "reached": 13,
+    "mean_cm": 5.114772833889598,
+    "lo": 3.990550312292922,
+    "hi": 6.306856696926724,
+    "median_cm": 4.613028685157955,
+    "planning_s_per_decision": 0.6863415134896058
+   },
+   "20": {
+    "episodes": 20,
+    "reached": 19,
+    "mean_cm": 3.4253951143433463,
+    "lo": 2.6867994325942375,
+    "hi": 4.2603190529803845,
+    "median_cm": 3.030709211002531,
+    "planning_s_per_decision": 0.9201550056197447
+   },
+   "24": {
+    "episodes": 20,
+    "reached": 16,
+    "mean_cm": 3.967431114600302,
+    "lo": 2.3300185867765255,
+    "hi": 6.43031523857672,
+    "median_cm": 2.680606065327175,
+    "planning_s_per_decision": 0.9989158937285538
+   },
+   "32": {
+    "episodes": 20,
+    "reached": 16,
+    "mean_cm": 3.3652891062283423,
+    "lo": 2.377845689255214,
+    "hi": 4.398781197854849,
+    "median_cm": 2.7579163058547618,
+    "planning_s_per_decision": 1.1651301982958102
+   },
+   "64": {
+    "episodes": 20,
+    "reached": 18,
+    "mean_cm": 3.1852258507867126,
+    "lo": 1.6498692637159056,
+    "hi": 5.274884119116945,
+    "median_cm": 1.5707575335513455,
+    "planning_s_per_decision": 2.1397245864151047
+   },
+   "128": {
+    "episodes": 20,
+    "reached": 17,
+    "mean_cm": 4.954526571651399,
+    "lo": 1.8989563076449483,
+    "hi": 8.666604873079992,
+    "median_cm": 1.97303044206246,
+    "planning_s_per_decision": 4.481794638809515
+   },
+   "256": {
+    "episodes": 20,
+    "reached": 18,
+    "mean_cm": 3.890571405449007,
+    "lo": 1.4758420729963313,
+    "hi": 7.352837471866472,
+    "median_cm": 1.579830516428379,
+    "planning_s_per_decision": 8.204837509177741
+   }
+  },
+  "CoffeeMachine": {
+   "2": {
+    "episodes": 20,
+    "reached": 0,
+    "mean_cm": 30.381506099562245,
+    "lo": 25.849507336406248,
+    "hi": 34.87398739918096,
+    "median_cm": 30.437305035318907,
+    "planning_s_per_decision": 0.44498055151198057
+   },
+   "4": {
+    "episodes": 20,
+    "reached": 2,
+    "mean_cm": 20.315129196957933,
+    "lo": 14.425086841889856,
+    "hi": 26.297120538661925,
+    "median_cm": 19.16903937960727,
+    "planning_s_per_decision": 0.4215315069188364
+   },
+   "6": {
+    "episodes": 20,
+    "reached": 1,
+    "mean_cm": 16.19987699034733,
+    "lo": 12.324633402595708,
+    "hi": 20.39890214795391,
+    "median_cm": 13.570850371833908,
+    "planning_s_per_decision": 0.45074302294815427
+   },
+   "8": {
+    "episodes": 20,
+    "reached": 3,
+    "mean_cm": 13.335998066032436,
+    "lo": 9.291738620985353,
+    "hi": 17.353955422713746,
+    "median_cm": 7.766902461777375,
+    "planning_s_per_decision": 0.507657016479061
+   },
+   "10": {
+    "episodes": 20,
+    "reached": 7,
+    "mean_cm": 12.891525891979507,
+    "lo": 8.13899269525756,
+    "hi": 18.18576273016439,
+    "median_cm": 7.046341277884231,
+    "planning_s_per_decision": 0.5658238624775549
+   },
+   "12": {
+    "episodes": 20,
+    "reached": 6,
+    "mean_cm": 10.329510874893089,
+    "lo": 6.781761165417215,
+    "hi": 14.615809953039996,
+    "median_cm": 7.878110594567202,
+    "planning_s_per_decision": 0.5629716161434771
+   },
+   "14": {
+    "episodes": 20,
+    "reached": 12,
+    "mean_cm": 8.761806743376601,
+    "lo": 4.8264363496333305,
+    "hi": 13.27074801130002,
+    "median_cm": 4.332656436567884,
+    "planning_s_per_decision": 0.6037025941419415
+   },
+   "16": {
+    "episodes": 20,
+    "reached": 10,
+    "mean_cm": 11.282340671708765,
+    "lo": 6.54024030334525,
+    "hi": 16.6622372263625,
+    "median_cm": 5.2916393061844715,
+    "planning_s_per_decision": 0.6220872069563483
+   },
+   "20": {
+    "episodes": 20,
+    "reached": 8,
+    "mean_cm": 10.660431039612618,
+    "lo": 6.124458492379729,
+    "hi": 15.967163394977385,
+    "median_cm": 6.436560860201977,
+    "planning_s_per_decision": 0.944165927101858
+   },
+   "24": {
+    "episodes": 20,
+    "reached": 13,
+    "mean_cm": 8.000002602308708,
+    "lo": 4.220491956471784,
+    "hi": 12.653240784447025,
+    "median_cm": 3.7827129031274964,
+    "planning_s_per_decision": 1.0097088093520141
+   },
+   "32": {
+    "episodes": 20,
+    "reached": 14,
+    "mean_cm": 5.631142970400972,
+    "lo": 3.5038964185504193,
+    "hi": 9.069065803101228,
+    "median_cm": 3.8305339130340794,
+    "planning_s_per_decision": 1.1349112219220843
+   },
+   "64": {
+    "episodes": 20,
+    "reached": 16,
+    "mean_cm": 5.19265942385229,
+    "lo": 2.817475842600885,
+    "hi": 8.525340868868117,
+    "median_cm": 3.455766600078983,
+    "planning_s_per_decision": 2.2412142399931327
+   },
+   "128": {
+    "episodes": 20,
+    "reached": 18,
+    "mean_cm": 3.914138852744551,
+    "lo": 2.25692568945194,
+    "hi": 6.497161385327013,
+    "median_cm": 2.9828983317431317,
+    "planning_s_per_decision": 4.140932135636194
+   },
+   "256": {
+    "episodes": 20,
+    "reached": 15,
+    "mean_cm": 5.410080153513173,
+    "lo": 2.9641127611897686,
+    "hi": 8.529985925619648,
+    "median_cm": 3.1766963189276267,
+    "planning_s_per_decision": 8.202994475772721
+   }
+  },
+  "Toaster": {
+   "2": {
+    "episodes": 20,
+    "reached": 0,
+    "mean_cm": 30.813989784989253,
+    "lo": 25.958494505689742,
+    "hi": 35.2780356488939,
+    "median_cm": 34.4876618777905,
+    "planning_s_per_decision": 0.4291976002772572
+   },
+   "4": {
+    "episodes": 20,
+    "reached": 3,
+    "mean_cm": 18.679179250845912,
+    "lo": 14.42820411963298,
+    "hi": 22.79439510140615,
+    "median_cm": 17.06509134785056,
+    "planning_s_per_decision": 0.41998368928034324
+   },
+   "6": {
+    "episodes": 20,
+    "reached": 1,
+    "mean_cm": 18.176781792616474,
+    "lo": 13.883261518782447,
+    "hi": 22.474442614715365,
+    "median_cm": 17.690536144207492,
+    "planning_s_per_decision": 0.4522091525635915
+   },
+   "8": {
+    "episodes": 20,
+    "reached": 1,
+    "mean_cm": 20.17584768724705,
+    "lo": 15.354929895689722,
+    "hi": 24.950006827306908,
+    "median_cm": 19.542190906593575,
+    "planning_s_per_decision": 0.4667811470106244
+   },
+   "10": {
+    "episodes": 20,
+    "reached": 4,
+    "mean_cm": 13.67039166750007,
+    "lo": 9.178044843785527,
+    "hi": 18.453620810512408,
+    "median_cm": 8.318189578488965,
+    "planning_s_per_decision": 0.5834101406304398
+   },
+   "12": {
+    "episodes": 20,
+    "reached": 5,
+    "mean_cm": 15.254214827896988,
+    "lo": 10.278339763793788,
+    "hi": 20.35246620710809,
+    "median_cm": 9.970290875253445,
+    "planning_s_per_decision": 0.5784255158068845
+   },
+   "14": {
+    "episodes": 20,
+    "reached": 5,
+    "mean_cm": 15.552590770308658,
+    "lo": 10.266182433770538,
+    "hi": 21.20807479200512,
+    "median_cm": 10.013680415181216,
+    "planning_s_per_decision": 0.5945816814462888
+   },
+   "16": {
+    "episodes": 20,
+    "reached": 6,
+    "mean_cm": 12.62614952822113,
+    "lo": 8.50942505647895,
+    "hi": 17.056277925184162,
+    "median_cm": 6.870619139608233,
+    "planning_s_per_decision": 0.6793259603873594
+   },
+   "20": {
+    "episodes": 20,
+    "reached": 8,
+    "mean_cm": 13.801326991916136,
+    "lo": 8.818793166250837,
+    "hi": 18.95432266717196,
+    "median_cm": 7.012751869970957,
+    "planning_s_per_decision": 0.9055648214562098
+   },
+   "24": {
+    "episodes": 20,
+    "reached": 8,
+    "mean_cm": 13.861118701467907,
+    "lo": 8.572051070055897,
+    "hi": 19.290413489258817,
+    "median_cm": 5.6449545141603314,
+    "planning_s_per_decision": 1.0754305432972615
+   },
+   "32": {
+    "episodes": 20,
+    "reached": 5,
+    "mean_cm": 16.225205265744048,
+    "lo": 10.963210551644517,
+    "hi": 21.432983290381387,
+    "median_cm": 17.4710410018791,
+    "planning_s_per_decision": 1.144720600277651
+   },
+   "64": {
+    "episodes": 20,
+    "reached": 9,
+    "mean_cm": 16.67281233186337,
+    "lo": 11.116517849288797,
+    "hi": 22.352676548658287,
+    "median_cm": 17.44765208289177,
+    "planning_s_per_decision": 2.1656353285885417
+   },
+   "128": {
+    "episodes": 20,
+    "reached": 7,
+    "mean_cm": 16.19995765159621,
+    "lo": 10.882352450237628,
+    "hi": 21.61755378865935,
+    "median_cm": 15.790325290997966,
+    "planning_s_per_decision": 4.275979569533956
+   },
+   "256": {
+    "episodes": 20,
+    "reached": 10,
+    "mean_cm": 13.529564652948263,
+    "lo": 8.116120246503996,
+    "hi": 19.298879983538033,
+    "median_cm": 5.3342242219715565,
+    "planning_s_per_decision": 8.174833750625021
+   }
+  }
+ },
+ "pooled": {
+  "2": {
+   "episodes": 60,
+   "reached": 0,
+   "mean_cm": 29.70618557954428,
+   "lo": 26.98456795576606,
+   "hi": 32.257598097717306,
+   "median_cm": 30.38580887722363,
+   "planning_s_per_decision": 0.4354965321457712
+  },
+  "4": {
+   "episodes": 60,
+   "reached": 8,
+   "mean_cm": 17.701324608452783,
+   "lo": 14.842522400699782,
+   "hi": 20.670267189969675,
+   "median_cm": 14.779375587234235,
+   "planning_s_per_decision": 0.42638800204537497
+  },
+  "6": {
+   "episodes": 60,
+   "reached": 5,
+   "mean_cm": 15.224306362580451,
+   "lo": 12.80838689510481,
+   "hi": 17.669883478779266,
+   "median_cm": 12.0422762570754,
+   "planning_s_per_decision": 0.44733943598985204
+  },
+  "8": {
+   "episodes": 60,
+   "reached": 13,
+   "mean_cm": 13.54179620508403,
+   "lo": 10.865100930871357,
+   "hi": 16.30104019254967,
+   "median_cm": 7.845493905189238,
+   "planning_s_per_decision": 0.4854710944268542
+  },
+  "10": {
+   "episodes": 60,
+   "reached": 23,
+   "mean_cm": 10.62849572169131,
+   "lo": 8.243455882462476,
+   "hi": 13.152218540940746,
+   "median_cm": 6.226919720536227,
+   "planning_s_per_decision": 0.5758414465982544
+  },
+  "12": {
+   "episodes": 60,
+   "reached": 21,
+   "mean_cm": 10.483820175048008,
+   "lo": 8.16825926086519,
+   "hi": 12.943471253909,
+   "median_cm": 7.189610132208559,
+   "planning_s_per_decision": 0.5727360964063943
+  },
+  "14": {
+   "episodes": 60,
+   "reached": 26,
+   "mean_cm": 10.533370561155468,
+   "lo": 7.97534261224354,
+   "hi": 13.278730689233477,
+   "median_cm": 6.087792054084898,
+   "planning_s_per_decision": 0.5936041262476162
+  },
+  "16": {
+   "episodes": 60,
+   "reached": 29,
+   "mean_cm": 9.674421011273164,
+   "lo": 7.391209089646012,
+   "hi": 12.167520997376283,
+   "median_cm": 5.274732702534539,
+   "planning_s_per_decision": 0.6625848936111045
+  },
+  "20": {
+   "episodes": 60,
+   "reached": 35,
+   "mean_cm": 9.2957177152907,
+   "lo": 6.780605330977116,
+   "hi": 12.040684966243008,
+   "median_cm": 4.63215010650958,
+   "planning_s_per_decision": 0.9232952513926042
+  },
+  "24": {
+   "episodes": 60,
+   "reached": 37,
+   "mean_cm": 8.609517472792305,
+   "lo": 6.122975746601417,
+   "hi": 11.275570649772122,
+   "median_cm": 3.7399165937243923,
+   "planning_s_per_decision": 1.0280184154592764
+  },
+  "32": {
+   "episodes": 60,
+   "reached": 35,
+   "mean_cm": 8.407212447457788,
+   "lo": 6.052104096821412,
+   "hi": 10.957195745274799,
+   "median_cm": 4.225413517774769,
+   "planning_s_per_decision": 1.1482540068318485
+  },
+  "64": {
+   "episodes": 60,
+   "reached": 43,
+   "mean_cm": 8.35023253550079,
+   "lo": 5.784645303555865,
+   "hi": 11.156253692127857,
+   "median_cm": 3.2104138596607052,
+   "planning_s_per_decision": 2.182191384998926
+  },
+  "128": {
+   "episodes": 60,
+   "reached": 42,
+   "mean_cm": 8.356207691997387,
+   "lo": 5.80034585974966,
+   "hi": 11.084411245853408,
+   "median_cm": 3.6276233694810145,
+   "planning_s_per_decision": 4.299568781326555
+  },
+  "256": {
+   "episodes": 60,
+   "reached": 43,
+   "mean_cm": 7.610072070636815,
+   "lo": 5.167998858752273,
+   "hi": 10.366495741691887,
+   "median_cm": 2.9244240849361356,
+   "planning_s_per_decision": 8.194221911858495
+  }
+ },
+ "rule": {
+  "plateau_cm": 8.105504099378331,
+  "plateau_sizes": [
+   64,
+   128,
+   256
+  ],
+  "margin_cm": 2.0,
+  "reference_n": 256,
+  "rows": {
+   "2": {
+    "episodes": 60,
+    "mean_cm": 29.70618557954428,
+    "pairs": 60,
+    "diff_to_top_cm": 22.096113508907465,
+    "diff_lo": 18.843340300607093,
+    "diff_hi": 25.319451562305986,
+    "within_2cm": false,
+    "interval_includes_zero": false,
+    "qualifies": false
+   },
+   "4": {
+    "episodes": 60,
+    "mean_cm": 17.701324608452783,
+    "pairs": 60,
+    "diff_to_top_cm": 10.091252537815967,
+    "diff_lo": 6.711109077719636,
+    "diff_hi": 13.475392937702715,
+    "within_2cm": false,
+    "interval_includes_zero": false,
+    "qualifies": false
+   },
+   "6": {
+    "episodes": 60,
+    "mean_cm": 15.224306362580451,
+    "pairs": 60,
+    "diff_to_top_cm": 7.614234291943637,
+    "diff_lo": 4.594972176673088,
+    "diff_hi": 10.669636726626635,
+    "within_2cm": false,
+    "interval_includes_zero": false,
+    "qualifies": false
+   },
+   "8": {
+    "episodes": 60,
+    "mean_cm": 13.54179620508403,
+    "pairs": 60,
+    "diff_to_top_cm": 5.931724134447214,
+    "diff_lo": 3.551050728510284,
+    "diff_hi": 8.379558643005426,
+    "within_2cm": false,
+    "interval_includes_zero": false,
+    "qualifies": false
+   },
+   "10": {
+    "episodes": 60,
+    "mean_cm": 10.62849572169131,
+    "pairs": 60,
+    "diff_to_top_cm": 3.0184236510544964,
+    "diff_lo": 0.4239993391317139,
+    "diff_hi": 5.669700052561825,
+    "within_2cm": false,
+    "interval_includes_zero": false,
+    "qualifies": false
+   },
+   "12": {
+    "episodes": 60,
+    "mean_cm": 10.483820175048008,
+    "pairs": 60,
+    "diff_to_top_cm": 2.873748104411192,
+    "diff_lo": 0.3147300958733631,
+    "diff_hi": 5.5623596272669,
+    "within_2cm": false,
+    "interval_includes_zero": false,
+    "qualifies": false
+   },
+   "14": {
+    "episodes": 60,
+    "mean_cm": 10.533370561155468,
+    "pairs": 60,
+    "diff_to_top_cm": 2.9232984905186536,
+    "diff_lo": 0.8620200039790232,
+    "diff_hi": 5.017890442117702,
+    "within_2cm": false,
+    "interval_includes_zero": false,
+    "qualifies": false
+   },
+   "16": {
+    "episodes": 60,
+    "mean_cm": 9.674421011273164,
+    "pairs": 60,
+    "diff_to_top_cm": 2.06434894063635,
+    "diff_lo": -0.25678146450418793,
+    "diff_hi": 4.56494286854643,
+    "within_2cm": true,
+    "interval_includes_zero": true,
+    "qualifies": true
+   },
+   "20": {
+    "episodes": 60,
+    "mean_cm": 9.2957177152907,
+    "pairs": 60,
+    "diff_to_top_cm": 1.6856456446538852,
+    "diff_lo": -0.7842063149360222,
+    "diff_hi": 4.193906480622648,
+    "within_2cm": true,
+    "interval_includes_zero": true,
+    "qualifies": true
+   },
+   "24": {
+    "episodes": 60,
+    "mean_cm": 8.609517472792305,
+    "pairs": 60,
+    "diff_to_top_cm": 0.9994454021554913,
+    "diff_lo": -1.1047095984991273,
+    "diff_hi": 3.2256190270650604,
+    "within_2cm": true,
+    "interval_includes_zero": true,
+    "qualifies": true
+   },
+   "32": {
+    "episodes": 60,
+    "mean_cm": 8.407212447457788,
+    "pairs": 60,
+    "diff_to_top_cm": 0.7971403768209733,
+    "diff_lo": -1.4331957112792861,
+    "diff_hi": 3.1590507426973296,
+    "within_2cm": true,
+    "interval_includes_zero": true,
+    "qualifies": true
+   },
+   "64": {
+    "episodes": 60,
+    "mean_cm": 8.35023253550079,
+    "pairs": 60,
+    "diff_to_top_cm": 0.7401604648639765,
+    "diff_lo": -0.8116041413873689,
+    "diff_hi": 2.4186445141544186,
+    "within_2cm": true,
+    "interval_includes_zero": true,
+    "qualifies": true
+   },
+   "128": {
+    "episodes": 60,
+    "mean_cm": 8.356207691997387,
+    "pairs": 60,
+    "diff_to_top_cm": 0.746135621360572,
+    "diff_lo": -1.019034277701078,
+    "diff_hi": 2.569582977283682,
+    "within_2cm": true,
+    "interval_includes_zero": true,
+    "qualifies": true
+   },
+   "256": {
+    "episodes": 60,
+    "mean_cm": 7.610072070636815,
+    "pairs": 60,
+    "diff_to_top_cm": 0.0,
+    "diff_lo": 0.0,
+    "diff_hi": 0.0,
+    "within_2cm": true,
+    "interval_includes_zero": true,
+    "qualifies": true
+   }
+  },
+  "n_star": 16
+ }
+}

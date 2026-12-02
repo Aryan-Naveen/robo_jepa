@@ -1,0 +1,120 @@
+{
+ "1B alone": {
+  "episodes": 60,
+  "reached": 29,
+  "mean_cm": 9.674421011273164,
+  "median_cm": 5.274732702534539,
+  "planning_s_per_decision": 0.6625848936111045,
+  "target_s_per_decision": 0.6982810320158024,
+  "draft_s_per_decision": 0.0,
+  "peak_gib": 9.940545082092285
+ },
+ "int8 1B alone": {
+  "episodes": 60,
+  "reached": 29,
+  "mean_cm": 9.844739176816004,
+  "median_cm": 5.149163217221332,
+  "planning_s_per_decision": 1.0836510432874396,
+  "target_s_per_decision": 1.4503842751825384,
+  "draft_s_per_decision": 0.0,
+  "peak_gib": 9.009616374969482,
+  "paired": {
+   "n": 60,
+   "mean": 0.1703181655428389,
+   "lo": -0.7371155982071956,
+   "hi": 1.2100481641576046,
+   "reached_fewer": 0,
+   "verdict": "keeps"
+  }
+ },
+ "22M + int8 1B": {
+  "episodes": 60,
+  "reached": 34,
+  "mean_cm": 7.294243968874187,
+  "median_cm": 4.591886960918,
+  "planning_s_per_decision": 0.9484680185967591,
+  "target_s_per_decision": 1.1522636404120326,
+  "draft_s_per_decision": 0.17421591662083907,
+  "peak_gib": 9.701106548309326,
+  "paired": {
+   "n": 60,
+   "mean": -2.380177042398977,
+   "lo": -4.776311675923939,
+   "hi": -0.1005058835863883,
+   "reached_fewer": -5,
+   "verdict": "keeps"
+  }
+ },
+ "50M + int8 1B": {
+  "episodes": 60,
+  "reached": 35,
+  "mean_cm": 9.986241783424015,
+  "median_cm": 4.119364732555223,
+  "planning_s_per_decision": 1.0207566338057708,
+  "target_s_per_decision": 1.1026796387848057,
+  "draft_s_per_decision": 0.2610281769132901,
+  "peak_gib": 9.755329608917236,
+  "paired": {
+   "n": 60,
+   "mean": 0.3118207721508507,
+   "lo": -1.7445825495696539,
+   "hi": 2.271296208055207,
+   "reached_fewer": -6,
+   "verdict": "keeps"
+  }
+ },
+ "100M + int8 1B": {
+  "episodes": 60,
+  "reached": 32,
+  "mean_cm": 9.645099445360826,
+  "median_cm": 4.968781255167252,
+  "planning_s_per_decision": 1.020605064064148,
+  "target_s_per_decision": 1.1248500650559436,
+  "draft_s_per_decision": 0.2553487683146765,
+  "peak_gib": 9.860114574432373,
+  "paired": {
+   "n": 60,
+   "mean": -0.02932156591233907,
+   "lo": -2.381998183607529,
+   "hi": 2.1654772356935728,
+   "reached_fewer": -3,
+   "verdict": "keeps"
+  }
+ },
+ "distilled 22M + int8 1B": {
+  "episodes": 60,
+  "reached": 35,
+  "mean_cm": 9.037725367445377,
+  "median_cm": 4.487740588670627,
+  "planning_s_per_decision": 0.9032435376614255,
+  "target_s_per_decision": 1.0916345724554655,
+  "draft_s_per_decision": 0.16330515538575127,
+  "peak_gib": 9.701106548309326,
+  "paired": {
+   "n": 60,
+   "mean": -0.6366956438277876,
+   "lo": -3.1379470493898225,
+   "hi": 1.6782528257165883,
+   "reached_fewer": -6,
+   "verdict": "keeps"
+  }
+ },
+ "22M + 1B (fp16)": {
+  "episodes": 60,
+  "reached": 31,
+  "mean_cm": 8.040025822969687,
+  "median_cm": 4.880025434876478,
+  "planning_s_per_decision": 0.5220541294213035,
+  "target_s_per_decision": 0.39819534335450346,
+  "draft_s_per_decision": 0.1679429253170383,
+  "peak_gib": 10.62961196899414,
+  "paired": {
+   "n": 60,
+   "mean": -1.6343951883034775,
+   "lo": -4.118402999219184,
+   "hi": 0.7037377642467202,
+   "reached_fewer": -2,
+   "verdict": "keeps"
+  }
+ }
+}

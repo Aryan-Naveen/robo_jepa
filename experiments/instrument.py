@@ -203,6 +203,14 @@ def capture_scene(trial):
     GymEnvClient.step_chunk = step_chunk
 
 
+def versions():
+    """The GPU stack for hardware.json: torch, CUDA (NVIDIA) or ROCm / HIP (AMD), and the device name."""
+    from app.robo_jepa.robo_jepa.models.utils import modules
+    return {"torch": torch.__version__, "cuda": torch.version.cuda, "rocm": getattr(torch.version, "hip", None),
+            "gpu": torch.cuda.get_device_name() if torch.cuda.is_available() else None,
+            "rope": getattr(modules, "ROPE_MODE", "off")}
+
+
 def load_with_variant(original_load, cls, args, kwargs, quant, *, load_cpu=False,
                       smooth_alpha=0.0, calib_stats=None):
     """Load eager weights on CPU before quantization, avoiding a temporary FP32 GPU copy.
@@ -272,6 +280,12 @@ def main():
                    "rescore_late": int(os.environ["EXPERIMENT_RESCORE_LATE"]) if os.environ.get("EXPERIMENT_RESCORE_LATE") else None,
                    "late_from": int(os.environ["EXPERIMENT_LATE_FROM"]) if os.environ.get("EXPERIMENT_LATE_FROM") else None}
         cascade["ctx"].patch_step(WorldModel)
+    saved = None
+    if os.environ.get("EXPERIMENT_CONTEXTS") == "1":  # run --save-contexts (target-only planner)
+        from . import cascade_planner
+        saved = {"ctx": cascade_planner.DraftContext(), "decisions": []}
+        saved["ctx"].patch_step(WorldModel)
+        print("[experiments] saving every decision's context, candidates and rewards to contexts.pt", flush=True)
     running_cost = os.environ.get("EXPERIMENT_RUNNING_COST") == "1"
     if running_cost:
         print("[experiments] CEM objective: running cost (goal distance summed over every rollout step)", flush=True)
@@ -294,6 +308,8 @@ def main():
                   f"layers smoothed", flush=True)
         print(f"[experiments] predictor variant {quant}: {n_quantized} linear layers replaced", flush=True)
         wm.forward = recorder.wrap(wm.forward, "predictor")
+        if saved is not None:
+            saved["ctx"].target = wm
         draft_info = {"cascade_draft": "surrogate", "cascade_rescore": cascade["rescore"]} if surrogate else {}
         if cascade is not None and not surrogate:
             cascade["ctx"].target = wm
@@ -325,8 +341,7 @@ def main():
         if wm.encoder is not None:
             wm.encoder.forward = recorder.wrap(wm.encoder.forward, "encoder")
         write_json(trial / "hardware.json", {
-            "torch": torch.__version__, "cuda": torch.version.cuda,
-            "gpu": torch.cuda.get_device_name(), "seed": seed,
+            **versions(), "seed": seed,
             "planner_seed": seed, "task_seed": int(os.environ.get("EXPERIMENT_TASK_SEED", seed)),
             "predictor_parameters": sum(p.numel() for p in wm.transition_model.parameters()),
             "predictor_quant": quant, "predictor_quantized_linears": n_quantized,
@@ -353,10 +368,19 @@ def main():
             torch.cuda.manual_seed_all(seed)
         recorder.decision = len(recorder.decisions) + 1
         first = len(recorder.calls)
+        trace = None
+        if saved is not None:  # copied before the clock starts; written after it stops
+            trace = []
+            saved["decisions"].append({"decision": recorder.decision, "global_step": kwargs.get("global_step"),
+                                       **saved["ctx"].snapshot(args[1]), "iterations": trace})
         torch.cuda.synchronize()
         start = time.perf_counter()
         try:
-            if cascade is None and not running_cost:
+            if saved is not None:  # planner_cem.cem is mpc_utils.cem with the candidates exposed
+                from .planner_cem import cem as traced_cem
+                kwargs.pop("step_func", None)
+                result = traced_cem(*args[:3], trace=trace, **kwargs)
+            elif cascade is None and not running_cost:
                 result = original_cem(*args, **kwargs)
             elif cascade is None:
                 from .planner_cem import cem as running_cem
@@ -383,6 +407,11 @@ def main():
             recorder.dump(stats)
             if cascade is not None:  # per CEM iteration: how many candidates the target scored and who chose them
                 write_json(trial / "cascade.json", {"iterations": cascade["iters"]})
+            if saved is not None:
+                keep = ("rollout", "samples", "num_batches", "action_repeat", "view_weights", "stage_cost_weight",
+                        "cutoff", "maxnorm", "total_steps", "proposal_distribution", "final_selection")
+                torch.save({"goal": args[2].detach().to("cpu", copy=True), "cem": {k: kwargs.get(k) for k in keep},
+                            "decisions": saved["decisions"]}, trial / "contexts.pt")
 
     WorldModel.load_pretrained = classmethod(load)
     mpc_utils.cem = cem

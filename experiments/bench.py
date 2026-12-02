@@ -20,6 +20,7 @@ reference for the relative columns.
 import gc
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -30,8 +31,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def parse_variant(v, quant_modes):
+    from . import kernels
+    from .quant import split_embed_bits
     quant, _, attn = v.partition("+")
-    if quant not in quant_modes or attn not in ("", "sage"):
+    base, embed_bits = split_embed_bits(quant)  # <simulated variant>_e<bits>: experiments/quant.py
+    known = base in quant_modes and (embed_bits is None or kernels.simulated(base) or base.endswith("_smooth"))
+    if not known or attn not in ("", "sage"):
         raise ValueError(f"bad variant {v!r}: use <quant>[+sage] with quant in {quant_modes}")
     return quant, attn == "sage"
 
@@ -100,9 +105,17 @@ def speed(wm, samples, horizon, ctx_frames, iters, warmup=3):
 
 def holdout_clips(data, encoder_wm_loader, n_clips, seed):
     import eval_droid_holdout as E
-    cache = Path(data).resolve().parent / f"droid_holdout_clips_n{n_clips}_s{seed}.pt"
+    data = str(Path(data).expanduser().resolve())  # the eval's loader takes a string prefix
+    cache = Path(data).parent / f"droid_holdout_clips_n{n_clips}_s{seed}.pt"
     if cache.exists():
         return torch.load(cache, weights_only=False, mmap=True)["clips"]
+    # The clips are the first n of one seeded permutation, encoded in order: a larger cached set starts with them.
+    larger = sorted((int(re.search(r"_n(\d+)_s", c.name).group(1)), c)
+                    for c in Path(data).parent.glob(f"droid_holdout_clips_n*_s{seed}.pt"))
+    for n, path in larger:
+        if n > n_clips:
+            print(f"using the first {n_clips} clips of {path.name}", flush=True)
+            return torch.load(path, weights_only=False, mmap=True)["clips"][:n_clips]
     print(f"encoding {n_clips} DROID holdout clips (once; cached at {cache})", flush=True)
     E.ensure_metadata(data)
     wm = encoder_wm_loader()
@@ -151,6 +164,15 @@ def calibrate(a, steps):
           f"channel outlier: {worst[0]} (max/median absmax {worst[1]['max_over_median']:.0f})\nwrote {out}", flush=True)
 
 
+def unavailable_row(name, quant, sage):
+    """The row of a variant whose kernel does not run on this machine (experiments/kernels.py), else None."""
+    from . import kernels
+    reason = kernels.error(quant, "sage" if sage else "sdpa")
+    if reason:
+        return {"variant": name, "quant": quant, "attn": "sage" if sage else "sdpa", "unavailable": reason}
+    return None
+
+
 def table(rows, ref):
     def rel(r, k):
         return "" if r is ref or k not in ref else f" ({(r[k] / ref[k] - 1) * 100:+.1f}%)"
@@ -160,8 +182,15 @@ def table(rows, ref):
     head += ["holdout L1", "L1 vs ref"] if has_l1 else []
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for r in rows:
-        cells = [r["variant"], f"{r['step_ms']:.1f}{rel(r, 'step_ms')}", f"{r['peak_mem_mb']:.0f}",
-                 f"{r['kv_cache_mb']:.0f}", f"{r['predictor_mb']:.0f}"]
+        if "unavailable" in r:  # kept as a row: the kernel does not exist here, and nothing was substituted
+            lines.append("| " + " | ".join([r["variant"], f"unavailable: {r['unavailable']}"]
+                                           + ["–"] * (len(head) - 2)) + " |")
+            continue
+        if r.get("simulated"):  # arithmetic imitated in floating point: an error, but no speed or memory number
+            cells = [r["variant"]] + ["simulated"] * 4
+        else:
+            cells = [r["variant"], f"{r['step_ms']:.1f}{rel(r, 'step_ms')}", f"{r['peak_mem_mb']:.0f}",
+                     f"{r['kv_cache_mb']:.0f}", f"{r['predictor_mb']:.0f}"]
         if has_l1:
             cells += [f"{r['l1']:.5f}", "–" if r is ref else f"{(r['l1'] / ref['l1'] - 1) * 100:+.3f}%"]
         lines.append("| " + " | ".join(cells) + " |")
@@ -178,7 +207,7 @@ def bench(a, steps, quant_modes):
     model_dir = (a.checkpoint_dir or a.models_dir / f"wm-scaling-{a.model_size}-norms").expanduser().resolve()
     weights = "world_model.pth.tar" if a.checkpoint_dir else f"cooldown_{a.model_size}_{a.checkpoint_step or steps[a.model_size]}.pth.tar"
     calib = (a.calib_stats or ROOT / "experiments" / "calib" / f"droid_{a.model_size}.pt").resolve()
-    if any(q == "w8a8_smooth" for q, _ in variants) and not calib.exists():
+    if any("_smooth" in q for q, _ in variants) and not calib.exists():
         raise ValueError(f"no calibration stats {calib}; create it with python -m experiments "
                          f"calibrate --model-size {a.model_size}, or pass --calib-stats")
     clips = None
@@ -188,10 +217,19 @@ def bench(a, steps, quant_modes):
     rows = []
     for name, (quant, sage) in zip(a.variants, variants):
         print(f"== {name}", flush=True)
+        gone = unavailable_row(name, quant, sage)
+        if gone:
+            print(gone, flush=True)
+            rows.append(gone)
+            continue
         wm, info = load(model_dir, weights, quant, sage, a.smooth_alpha, calib)
-        r = {"variant": name, "quant": quant, "attn": "sage" if sage else "sdpa",
-             "predictor_mb": model_size_bytes(wm.transition_model) / 2**20, **info}
-        r.update(speed(wm, a.batch_size, a.horizon, a.ctx_frames, a.iters))
+        from . import kernels
+        r = {"variant": name, "quant": quant, "attn": "sage" if sage else "sdpa", **info}
+        if kernels.simulated(quant):
+            r["simulated"] = True
+        else:
+            r["predictor_mb"] = model_size_bytes(wm.transition_model) / 2**20
+            r.update(speed(wm, a.batch_size, a.horizon, a.ctx_frames, a.iters))
         if clips is not None:
             t = time.time()
             r.update(holdout_error(wm, clips, a.holdout_batch_size, a.clip_seed))
@@ -199,6 +237,7 @@ def bench(a, steps, quant_modes):
         if sage:
             from . import sage_attn
             r["sage_calls"] = dict(sage_attn.STATS)
+            r["attn_used"] = sage_attn.used()
         print({k: round(v, 5) if isinstance(v, float) else v for k, v in r.items() if k != "l1_per_step"}, flush=True)
         rows.append(r)
         del wm
@@ -210,11 +249,15 @@ def bench(a, steps, quant_modes):
                 f"median of {a.iters} rollouts · {torch.cuda.get_device_name()}"
                 + (f" · holdout {a.n_clips} clips (seed {a.clip_seed}), L1 = mean rollout L1 over steps 1-9"
                    if clips is not None else ""))
-    md = f"{settings}\n\n{table(rows, rows[0])}\n"
+    available = [r for r in rows if "unavailable" not in r]
+    if not available:
+        raise SystemExit("no variant is available on this machine: " + "; ".join(r["unavailable"] for r in rows))
+    from . import kernels
+    md = f"{settings}\n\n{table(rows, available[0])}\n"
     print("\n" + md)
     if a.out:
         a.out.parent.mkdir(parents=True, exist_ok=True)
-        a.out.write_text(json.dumps({"settings": settings, "args": {k: str(v) for k, v in vars(a).items()},
-                                     "rows": rows}, indent=2))
+        a.out.write_text(json.dumps({"settings": settings, "machine": kernels.describe(),
+                                     "args": {k: str(v) for k, v in vars(a).items()}, "rows": rows}, indent=2))
         a.out.with_suffix(".md").write_text(md)
         print(f"wrote {a.out} and {a.out.with_suffix('.md')}")
