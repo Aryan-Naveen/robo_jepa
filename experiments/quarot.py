@@ -66,6 +66,7 @@ Not implemented: LayerNorm predictors (the mean subtraction is not rotation-inva
 embed / proj), SwiGLU is handled, tensor-parallel head-major weights are refused.
 """
 
+import importlib
 import os
 import re
 
@@ -212,15 +213,29 @@ _KERNELS = {1: "hadamard_transform", 12: "hadamard_transform_12N", 20: "hadamard
 _plans, _tables = {}, {}
 
 
+# where the package keeps its functions: 1.1.0 exports only hadamard_transform from the package itself; the 12N /
+# 20N ones live in its interface module
+_KERNEL_MODULES = ("fast_hadamard_transform", "fast_hadamard_transform.fast_hadamard_transform_interface")
+
+
+def _kernel_find(m):
+    """(the package's function for sizes m * 2**k, the dotted name it was found under), or (None, None)."""
+    name = _KERNELS.get(m)
+    if name is None or os.environ.get("RJ_HADAMARD", "") == "tensor":
+        return None, None
+    for module in _KERNEL_MODULES:
+        try:
+            fn = getattr(importlib.import_module(module), name, None)
+        except Exception:  # noqa: BLE001  not installed, or built for another torch / CUDA
+            continue
+        if fn is not None:
+            return fn, f"{module}.{name}"
+    return None, None
+
+
 def _kernel_fn(m):
     """The package's function for sizes m * 2**k, or None."""
-    if os.environ.get("RJ_HADAMARD", "") == "tensor":
-        return None
-    try:
-        import fast_hadamard_transform as fht
-    except Exception:  # noqa: BLE001  not installed, or built for another torch / CUDA
-        return None
-    return getattr(fht, _KERNELS.get(m, ""), None)
+    return _kernel_find(m)[0]
 
 
 def _probe_device():
@@ -264,11 +279,14 @@ def hadamard_plan(n):
         if forced == "pow2":
             why.append("RJ_HADAMARD=pow2")
         elif one is not None:
+            where = _kernel_find(m)[1] or f"fast_hadamard_transform.{_KERNELS[m]}"
             try:
                 with torch.no_grad():
-                    plan = ("kernel", _probe_one_call(one, n, dev), f"fast_hadamard_transform.{_KERNELS[m]}")
+                    plan = ("kernel", _probe_one_call(one, n, dev), where)
             except Exception as exc:  # noqa: BLE001
-                why.append(f"fast_hadamard_transform.{_KERNELS[m]} is not usable ({_short(exc)})")
+                why.append(f"{where} is not usable ({_short(exc)})")
+        elif m > 1 and pow2 is not None:
+            why.append(f"no {_KERNELS[m]} in {' or '.join(_KERNEL_MODULES)}")
         if plan is None and pow2 is not None:
             try:
                 with torch.no_grad():

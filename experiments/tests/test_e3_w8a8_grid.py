@@ -334,6 +334,49 @@ class RunTimeHadamardTest(unittest.TestCase):
                 mock.patch.object(quarot, "_probe_device", lambda: "cpu"):
             return quarot.hadamard_plan(n)
 
+    def package(self, top=("hadamard_transform",),
+                interface=("hadamard_transform", "hadamard_transform_12N", "hadamard_transform_20N")):
+        """Stand-in modules laid out as fast_hadamard_transform 1.1.0 is: the package exports hadamard_transform
+        only; the 12N / 20N functions live in its fast_hadamard_transform_interface module."""
+        import sys
+        import types
+        kernel = self.stand_in((1, 12, 20))
+        fns = {"hadamard_transform": kernel(1), "hadamard_transform_12N": kernel(12),
+               "hadamard_transform_20N": kernel(20)}
+        pkg = types.ModuleType("fast_hadamard_transform")
+        sub = types.ModuleType("fast_hadamard_transform.fast_hadamard_transform_interface")
+        for module, names in ((pkg, top), (sub, interface)):
+            for name in names:
+                setattr(module, name, fns[name])
+        return mock.patch.dict(sys.modules, {pkg.__name__: pkg, sub.__name__: sub})
+
+    def test_the_one_call_kernels_are_found_in_the_packages_interface_module(self):
+        """Looking only at the top-level package (which 1.1.0 does not export them from) would never find the
+        one-call kernel, and every row would drop to the power-of-two recipe without saying why."""
+        import sys
+        sub = "fast_hadamard_transform.fast_hadamard_transform_interface"
+        with self.package(), mock.patch.object(quarot, "_probe_device", lambda: "cpu"):
+            for m, name in ((12, "hadamard_transform_12N"), (20, "hadamard_transform_20N")):
+                self.assertIs(quarot._kernel_fn(m), getattr(sys.modules[sub], name))
+            self.assertIs(quarot._kernel_fn(1), sys.modules["fast_hadamard_transform"].hadamard_transform)
+            quarot._plans.clear()
+            impl, _, note = quarot.hadamard_plan(384)
+            self.assertEqual((impl, note), ("kernel", f"{sub}.hadamard_transform_12N"))  # where it was found
+        with self.package(top=("hadamard_transform", "hadamard_transform_12N")), \
+                mock.patch.object(quarot, "_probe_device", lambda: "cpu"):  # a version that exports it: found there
+            quarot._plans.clear()
+            self.assertEqual(quarot.hadamard_plan(384)[::2], ("kernel", "fast_hadamard_transform.hadamard_transform_12N"))
+
+    def test_a_package_without_the_one_call_kernel_says_so_in_the_plan(self):
+        with self.package(interface=("hadamard_transform",)), \
+                mock.patch.object(quarot, "_probe_device", lambda: "cpu"):
+            self.assertIsNone(quarot._kernel_fn(12))
+            quarot._plans.clear()
+            impl, matrix, note = quarot.hadamard_plan(384)
+        self.assertEqual((impl, matrix), ("kernel_pow2", None))
+        self.assertIn("no hadamard_transform_12N in fast_hadamard_transform or "
+                      "fast_hadamard_transform.fast_hadamard_transform_interface", note)
+
     def test_the_plan_prefers_one_kernel_call_then_the_power_of_two_kernel_then_tensor_operations(self):
         impl, matrix, note = self.plan(384, (1, 12))
         self.assertEqual((impl, tuple(matrix.shape)), ("kernel", (384, 384)), note)
