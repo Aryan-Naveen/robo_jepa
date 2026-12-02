@@ -24,7 +24,43 @@ import cv2
 
 from PIL import Image, ImageFont, ImageDraw
 
-font = ImageFont.truetype("/usr/share/fonts/dejavu/DejaVuSans.ttf", 25)
+def _load_overlay_font(size=25):
+    """Font for the composite-video text overlay only; it never affects planning.
+
+    The original hardcoded "/usr/share/fonts/dejavu/DejaVuSans.ttf" is not
+    present on every machine -- MIT Engaging ships the DejaVuSansMono variants
+    in that directory but not this file -- and because the font was loaded at
+    import time, the planner process died with "OSError: cannot open resource"
+    before it could start, on a purely cosmetic dependency, even with
+    --raw-video-only set. So fall back instead of failing.
+    """
+    import glob
+
+    candidates = ["/usr/share/fonts/dejavu/DejaVuSans.ttf"]
+    try:  # matplotlib bundles this exact file and is already a dependency
+        import matplotlib
+
+        candidates.append(
+            os.path.join(
+                os.path.dirname(matplotlib.__file__),
+                "mpl-data", "fonts", "ttf", "DejaVuSans.ttf",
+            )
+        )
+    except Exception:
+        pass
+    candidates.extend(
+        sorted(glob.glob("/usr/share/fonts/**/DejaVuSans*.ttf", recursive=True))
+    )
+
+    for path in candidates:
+        try:
+            return ImageFont.truetype(path, size)
+        except OSError:
+            continue
+    return ImageFont.load_default()  # last resort: labels render, just smaller
+
+
+font = _load_overlay_font(25)
 import pandas as pd
 import matplotlib.pyplot as plt
 
