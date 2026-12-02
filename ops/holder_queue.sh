@@ -37,12 +37,22 @@ pop() {
   flock "$LOCK" bash -c "head -n1 '$WORK'; sed -i '1d' '$WORK'"
 }
 
+# Each concurrent planner needs its own --port and --master-port, and the handoff
+# warns a port stays reserved for 45-90 s after an episode. So each worker gets its
+# own block of ten ports and rotates through them, which means a port is reused
+# only after nine further runs on that holder - far longer than the reservation.
 worker() {
-  local holder="$1" n=0 line rc
+  local holder="$1" idx="$2" n=0 line rc port mport
   while :; do
     line="$(pop)"
     [ -n "$line" ] || break
     n=$((n + 1))
+    port=$(( 7300 + idx * 10 + n % 10 ))
+    mport=$(( 29531 + idx * 10 + n % 10 ))
+    # Only `run` takes ports; bench and calibrate do not.
+    case "$line" in
+      run\ *) line="$line --port $port --master-port $mport" ;;
+    esac
     echo "[$holder #$n] start: $line"
     # Unquoted on purpose: the line is an argument list from the command file.
     srun --jobid="$holder" --overlap -n1 --cpus-per-task="$RJ_CPUS" \
@@ -55,7 +65,8 @@ worker() {
 }
 
 mkdir -p "$HERE/outputs"
-for h in "${HOLDERS[@]}"; do worker "$h" & done
+i=0
+for h in "${HOLDERS[@]}"; do worker "$h" "$i" & i=$((i + 1)); done
 wait
 echo "[queue] all holders idle"
 if [ -s "$HERE/outputs/holder_queue_failures.txt" ]; then
