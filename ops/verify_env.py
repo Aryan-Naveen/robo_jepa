@@ -117,6 +117,33 @@ def main() -> int:
     except Exception as e:  # noqa: BLE001
         fail("int8-matmul", e)
 
+    section("6. run-path imports (catches a missing dependency here, not mid-run)")
+    # bench.py reaches the holdout reader by inserting these at call time, and
+    # app/ has no __init__.py, so mimic exactly that rather than guessing.
+    import sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    for extra in (root, root / "scripts" / "evals"):
+        if str(extra) not in sys.path:
+            sys.path.insert(0, str(extra))
+    modules = [
+        "experiments.runner",
+        "experiments.bench",
+        "experiments.quant",
+        "experiments.smoothquant",
+        "experiments.sage_attn",
+        "experiments.planner_cem",
+        "experiments.cascade_planner",
+        "eval_droid_holdout",          # the DROID holdout / calibration reader
+        "app.robo_jepa.datasets.droid",
+    ]
+    for mod in modules:
+        try:
+            __import__(mod)
+            print(f"    {mod:34s} ok")
+        except Exception as e:  # noqa: BLE001
+            fail(f"import-{mod}", e)
+
     print("\n=== verdict ===")
     if FAILS:
         print("FAILED:", ", ".join(FAILS))
