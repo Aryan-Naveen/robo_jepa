@@ -11,7 +11,7 @@ from experiments.metrics import module_metrics, summarize, trial_metrics
 
 
 def configs(*args):
-    return ladder(parser().parse_args(["run", "--output", "/tmp/test-experiment", *args]))
+    return ladder(parser().parse_args(["run", "--preset", "legacy", "--output", "/tmp/test-experiment", *args]))
 
 
 def config(*args):
@@ -25,6 +25,19 @@ def call(decision=1):
 
 
 class ExperimentsTest(unittest.TestCase):
+    def test_deferred_cameras_preserve_default_config_and_planner_command(self):
+        default = config()
+        deferred = config("--defer-camera-rendering")
+        self.assertNotIn("defer_camera_rendering", default)
+        self.assertTrue(deferred.pop("defer_camera_rendering"))
+        self.assertEqual(default, deferred)
+        server, planner = commands(default, Path("/tmp/trial"))
+        fast_server, fast_planner = commands(config("--defer-camera-rendering"), Path("/tmp/trial"))
+        self.assertEqual(planner, fast_planner)
+        self.assertIn("--defer-camera-rendering", fast_server)
+        fast_server.remove("--defer-camera-rendering")
+        self.assertEqual(server, fast_server)
+
     def test_obstacle_adjustments_and_budget(self):
         c = config()
         self.assertEqual((c["planning_steps"], c["horizon"], c["embodiment_id"]), (18, 5, 3))
@@ -161,6 +174,20 @@ class ExperimentsTest(unittest.TestCase):
     def test_sage_attention_option(self):
         self.assertEqual(config("--attn", "sage")["attn"], "sage")
         self.assertNotIn("attn", config())  # older configs still --resume
+
+    def test_cascade_option(self):
+        c = config("--samples", "64", "--cascade-draft", "100m", "--rescore", "16")
+        self.assertEqual((c["cascade_draft"], c["rescore"], c["cascade_draft_weights"]),
+                         ("100m", 16, "cooldown_100m_150k.pth.tar"))
+        self.assertNotIn("cascade_draft", config())  # older configs still --resume
+        self.assertNotIn("cascade_draft_quant", c)  # fp target: fp draft
+        q = config("--samples", "64", "--cascade-draft", "100m", "--quant", "w8a8_smooth")
+        self.assertEqual(q["cascade_draft_quant"], "w8a8_smooth")  # the draft gets the target's variant
+        self.assertTrue(q["cascade_draft_calib_stats"].endswith("droid_100m.pt"))
+        with self.assertRaises(ValueError):
+            config("--samples", "16", "--cascade-draft", "100m", "--rescore", "16")
+        with self.assertRaises(ValueError):
+            config("--samples", "64", "--cascade-draft", "100m", "--rescore-late", "32")
 
     def test_sage_attention_matches_sdpa(self):
         import importlib.util
@@ -304,6 +331,23 @@ class ExperimentsTest(unittest.TestCase):
         self.assertEqual(r.calls[0]["output_tokens"], 2)
         self.assertIsNone(r.calls[0]["peak_allocated_bytes"])
 
+    def test_cascade_cem(self):
+        import torch
+        from experiments.cascade import cascade_scorer, cem, sample
+        a = parser().parse_args(["cascade", "--cem-iters", "4"])
+        plans = sample(torch.zeros(5, 7), torch.full((5, 7), 0.1), 64, np.random.default_rng(0), 0.1)
+        self.assertEqual(tuple(plans.shape), (64, 5, 7))
+        self.assertLessEqual(float(plans[..., :3].norm(dim=-1).max()), 0.1 + 1e-6)
+        self.assertEqual(float(plans[..., 3:].abs().max()), 0.0)  # translation only
+        goal = torch.tensor([0.02, -0.01, 0.03])
+        target = lambda p: -(p[:, :, :3] - goal).norm(dim=-1).sum(1)  # noqa: E731
+        noisy = lambda p: target(p) + 0.01 * torch.randn(len(p))  # noqa: E731
+        ref = cem(lambda p: (target(p), None), a, seed=3)
+        # the draft's top M = all candidates: the cascade is target-only CEM
+        self.assertTrue(torch.equal(cem(cascade_scorer(noisy, target, 64), a, seed=3), ref))
+        # a draft that ranks like the target: the cascade keeps the target's elites
+        self.assertTrue(torch.equal(cem(cascade_scorer(lambda p: 2 * target(p), target, 8), a, seed=3), ref))
+        self.assertLess(float((ref[:, :3] - goal).norm(dim=-1).mean()), 0.03)
     def test_benchmark_options(self):
         c = config("--obstacle-class", "Toaster", "--maxnorm", "0.1", "--init-std", "0.1", "--running-cost",
                    "--view-weights", "0.8", "0.2")
@@ -339,16 +383,125 @@ class ExperimentsTest(unittest.TestCase):
         model, state, goal, objective = _mock_world_model()
         kw = dict(rollout=3, cem_steps=4, samples=8, num_batches=2, cutoff=4, maxnorm=0.1, robot_init_std=0.1,
                   momentum_std=0.7, view_weights=[0.8, 0.2], objective=objective, device="cpu", total_steps=10)
-        results = []
-        for f in (mpc_utils.cem, planner_cem.cem):
-            np.random.seed(5)
-            results.append(f(model, state, goal, **kw))
-        for a, b in zip(*results):
-            for x, y in zip(a, b):
-                self.assertTrue(torch.equal(x, y))
+        team = dict(proposal_distribution="gaussian", final_selection="best", stage_cost_weight=0.5)
+        for options in (team, dict(final_selection="best"), dict(proposal_distribution="gaussian"),
+                        dict(stage_cost_weight=0.5), {}):  # the ObstacleReach defaults, each option alone, the stock
+            results = []
+            for f in (mpc_utils.cem, planner_cem.cem):
+                np.random.seed(5)
+                results.append(f(model, state, goal, **kw, **options))
+            for a, b in zip(*results):
+                for x, y in zip(a, b):
+                    self.assertTrue(torch.equal(x, y), options)
         np.random.seed(5)
         running = planner_cem.cem(model, state, goal, running_cost=True, **kw)
         self.assertFalse(torch.equal(running[1][-1], results[0][1][-1]))
+
+    def test_cascade_planner_matches_planner_cem(self):
+        """A draft that ranks like the target (or M >= N) keeps the target-only planner's elites, with either cost."""
+        import torch
+        from experiments import planner_cem
+        from experiments.cascade_planner import cascade_cem
+        model, state, goal, objective = _mock_world_model()
+        kw = dict(rollout=3, cem_steps=4, samples=8, num_batches=2, cutoff=4, maxnorm=0.1, robot_init_std=0.1,
+                  momentum_std=0.7, objective=objective, device="cpu", total_steps=10)
+        for running in (False, True):
+            np.random.seed(5)
+            ref = planner_cem.cem(model, state, goal, running_cost=running, **kw)
+            for m in (16, 8):
+                np.random.seed(5)
+                out = cascade_cem(model, state, goal, draft=model, draft_state=state, rescore=m, running_cost=running,
+                                  **kw)
+                for a, b in zip(ref, out):
+                    for x, y in zip(a, b):
+                        self.assertTrue(torch.equal(x, y))
+        team = dict(proposal_distribution="gaussian", final_selection="best", stage_cost_weight=0.5)
+        np.random.seed(5)
+        ref = planner_cem.cem(model, state, goal, **kw, **team)  # the ObstacleReach defaults
+        for m in (16, 8):  # all candidates re-scored; half of them, by a draft that ranks like the target
+            np.random.seed(5)
+            out = cascade_cem(model, state, goal, draft=model, draft_state=state, rescore=m, **kw, **team)
+            for a, b in zip(ref, out):
+                for x, y in zip(a, b):
+                    self.assertTrue(torch.equal(x, y), m)
+
+    def test_cascade_elites_follow_the_rescored_candidates(self):
+        """With a cascade the elite count is the elite fraction of the re-scored candidates, not of all of them."""
+        from unittest import mock
+        base = ["run", "--task", "obstacle_reach", "--model-size", "1b", "--samples", "256", "--output", "/tmp/x"]
+        self.assertEqual(ladder(parser().parse_args(base))[0]["elites"], 64)
+        with mock.patch("pathlib.Path.is_file", return_value=True):
+            c = ladder(parser().parse_args(base + ["--cascade-draft", "22m", "--rescore", "64"]))[0]
+        self.assertEqual((c["elites"], c["rescore"], c["samples"]), (16, 64, 256))
+
+    def test_surrogate_draft_option(self):
+        base = ["run", "--task", "obstacle_reach", "--model-size", "1b", "--samples", "256", "--output", "/tmp/x"]
+        c = ladder(parser().parse_args(base + ["--surrogate-draft", "--rescore", "64"]))[0]
+        self.assertEqual((c["surrogate_draft"], c["rescore"], c["elites"]), (True, 64, 16))
+        self.assertNotIn("cascade_draft", c)  # no second model
+        self.assertNotIn("surrogate_draft", ladder(parser().parse_args(base))[0])  # older configs still --resume
+        with self.assertRaises(ValueError):
+            ladder(parser().parse_args(base + ["--surrogate-draft", "--rescore", "256"]))
+        with self.assertRaises(ValueError):
+            ladder(parser().parse_args(base + ["--surrogate-draft", "--cascade-draft", "22m"]))
+
+    def test_surrogate_ranks_a_smooth_return(self):
+        """Fitted on 64 scored candidates of a noisy quadratic return in six dimensions, the regression finds most of
+        the best quarter of 256 new ones; with too few points it declines to rank."""
+        import torch
+        from experiments.surrogate_draft import Surrogate
+        g = torch.Generator().manual_seed(0)
+        optimum = torch.tensor([0.05, -0.02, 0.03, 0.0, 0.04, -0.03])
+        mix = torch.randn(6, 6, generator=g)
+
+        def returns(plans):
+            x = plans[:, :, :3].reshape(len(plans), -1) - optimum
+            return -((x @ mix) ** 2).sum(1) + 1e-4 * torch.randn(len(plans), generator=g)
+
+        def sample(n):
+            plans = torch.zeros(n, 2, 7)
+            plans[:, :, :3] = 0.07 * torch.randn(n, 2, 3, generator=g)
+            return plans
+
+        fitted = Surrogate()
+        self.assertIsNone(fitted.scores(sample(4)))
+        few = sample(8)
+        fitted.add(few, returns(few))
+        self.assertIsNone(fitted.scores(sample(4)))  # fewer points than parameters
+        seen = sample(56)
+        fitted.add(seen, returns(seen))
+        new = sample(256)
+        best = set(returns(new).topk(64).indices.tolist())
+        chosen = set(fitted.scores(new).topk(64).indices.tolist())
+        self.assertGreater(len(best & chosen) / 64, 0.8)
+
+    def test_surrogate_cascade_planner(self):
+        """With every candidate scored the surrogate cascade is the stock planner; with fewer, its first iteration
+        scores the first M candidates (those of a planner with N = M) and later ones are chosen by the regression."""
+        import torch
+        from experiments import planner_cem
+        from experiments.cascade_planner import cascade_cem
+        model, state, goal, objective = _mock_world_model()
+        team = dict(proposal_distribution="gaussian", final_selection="best", stage_cost_weight=0.5)
+        kw = dict(rollout=2, cem_steps=4, samples=8, cutoff=8, maxnorm=0.1, robot_init_std=0.1, momentum_std=0.3,
+                  objective=objective, device="cpu", total_steps=10, **team)
+        np.random.seed(5)
+        ref = planner_cem.cem(model, state, goal, num_batches=8, **kw)
+        np.random.seed(5)
+        out = cascade_cem(model, state, goal, draft=None, draft_state=None, surrogate=True, rescore=64, num_batches=8,
+                          **kw)
+        for a, b in zip(ref, out):
+            for x, y in zip(a, b):
+                self.assertTrue(torch.equal(x, y))
+        np.random.seed(5)
+        small = planner_cem.cem(model, state, goal, num_batches=4, **kw)  # N = 32
+        np.random.seed(5)
+        stats = []
+        out = cascade_cem(model, state, goal, draft=None, draft_state=None, surrogate=True, rescore=32, num_batches=8,
+                          stats=stats, **kw)
+        self.assertTrue(torch.equal(out[1][0], small[1][0]))  # first iteration: the first 32 of the 64 candidates
+        self.assertEqual([s["chosen_by"] for s in stats], ["order", "surrogate", "surrogate", "surrogate"])
+        self.assertEqual([s["rescored"] for s in stats], [32] * 4)
 
     def test_running_cost_scorer(self):
         """Final-step objective = mpc_utils.cem's single-goal scoring; the running cost also scores earlier steps."""

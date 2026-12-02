@@ -21,10 +21,39 @@ TASKS = ("reach", "object_reach", "obstacle_reach", "push")
 #   smoke: check that runs, plots and videos work end to end (~10 min for 100M on one GPU)
 #   full:  the candidates-per-iteration ladder at the paper's settings
 PRESETS = {
+    "legacy": {},  # opt out of the task-specific short ObstacleReach defaults
     "smoke": {"samples": [16, 64, 256], "trials": 1, "planning_steps": 6, "cem_iterations": 3, "later_cem_iterations": 2},
     "full": {"samples": [16, 32, 64, 128, 256, 512, 1024], "trials": 10, "cem_iterations": 15, "later_cem_iterations": 10},
 }
+PLANNER_DEFAULTS = {"proposal_distribution": "legacy", "final_selection": "mean",
+                    "maxnorm": 0.3, "robot_init_std": 0.3, "momentum_std": 0.70, "action_repeat": 2}
 DEFAULTS = {"samples": [1024], "trials": 3, "cem_iterations": 15, "later_cem_iterations": 10}
+
+
+# Explicit command-line values win over these task defaults. Named presets retain
+# the historical defaults so old smoke/full/fast-benchmark recipes remain usable.
+LEGACY_RUN_DEFAULTS = {
+    "model_size": "300m", "seed": 0, "elite_fraction": 0.02,
+    **PLANNER_DEFAULTS, "stage_cost_weight": 0.0, "view_weights": None,
+    "reach_min_distance": 0.25, "reach_max_distance": 0.50,
+    "obstacle_clearance": 0.03, "obstacle_direction": "random",
+    "obstacle_endpoint_below_top": None, "obstacle_class": None,
+    "flops": "once", "quant": "none", "quant_load_cpu": False,
+    "attn": "sdpa", "report": True, "raw_video_only": False,
+}
+OBSTACLE_DEFAULTS = {
+    "model_size": "1b", "samples": [256], "trials": 10, "seed": 10,
+    "planning_steps": 8, "horizon": 2, "cem_iterations": 4,
+    "later_cem_iterations": 2, "elite_fraction": 0.25,
+    "proposal_distribution": "gaussian", "final_selection": "best",
+    "stage_cost_weight": 0.5, "maxnorm": 0.12, "robot_init_std": 0.07,
+    "momentum_std": 0.3, "action_repeat": 1, "view_weights": [1.0, 0.0],
+    "reach_min_distance": 0.20, "reach_max_distance": 0.35,
+    "obstacle_clearance": 0.03, "obstacle_direction": "left_to_right",
+    "obstacle_endpoint_below_top": 0.05, "obstacle_class": "CoffeeMachine",
+    "flops": "off", "quant": "fp16", "quant_load_cpu": True,
+    "attn": "sage", "report": False, "raw_video_only": True,
+}
 
 
 def elites(samples, fraction, minimum):
@@ -45,25 +74,47 @@ def parser():
     sub = p.add_subparsers(dest="command", required=True)
     r = sub.add_parser("run", help="run frozen-model RoboCasa trials")
     r.add_argument("--task", choices=TASKS, default="obstacle_reach")
-    r.add_argument("--model-size", choices=STEPS, default="300m")
-    r.add_argument("--preset", choices=PRESETS, help="smoke: quick end-to-end check; full: the samples ladder")
-    r.add_argument("--trials", type=positive, help="episodes per candidate count (default 3)")
+    r.add_argument("--model-size", type=str.lower, choices=STEPS, default="300m")
+    r.add_argument("--preset", choices=PRESETS, help="legacy: previous defaults; smoke/full: historical evaluation presets")
+    r.add_argument("--trials", type=positive, help="episodes per candidate count (ObstacleReach: 10; legacy: 3)")
+    r.add_argument("--render-samples", type=int, choices=[0, 2, 4, 8],
+                   help="Offscreen MSAA samples; 0 disables multisampling for reproducible camera pixels")
+    r.add_argument("--defer-camera-rendering", action="store_true",
+                   help="skip unused simulator camera observations inside controller substeps")
     r.add_argument("--seed", type=int, default=0, help="first task/planner seed; incremented for each trial")
+    r.add_argument("--planner-seed-offset", type=int, default=0,
+                   help="nonnegative offset added only to each planner RNG seed; task/environment seeds stay fixed")
     r.add_argument("--scene", type=int, help="fixed kitchen seed (push: kitchen ID); default 0, push 4")
     r.add_argument("--models-dir", type=Path, default=Path("models"))
     r.add_argument("--checkpoint-step", help="e.g. 300k; defaults to the released final checkpoint")
     r.add_argument("--checkpoint-dir", type=Path, help="explicit directory with config.json, world_model.pth.tar, encoder.pth.tar")
     r.add_argument("--output", type=Path, required=True)
     r.add_argument("--samples", type=positive, nargs="+",
-                   help="total CEM candidates per iteration (default 1024); several values run a ladder, one "
+                   help="total CEM candidates per iteration (ObstacleReach: 256; legacy: 1024); several values run a ladder, one "
                         "sub-directory per value, with the same episodes (seeds) for every value")
     r.add_argument("--batch-size", type=positive, default=16, help="candidates evaluated together; use 8 for 2B on 32 GiB")
-    r.add_argument("--planning-steps", type=positive, help="execution budget (18 for obstacle/push; 5 otherwise)")
-    r.add_argument("--horizon", type=positive, help="rollout length (5 for obstacle/push; 1 otherwise)")
-    r.add_argument("--cem-iterations", type=positive, help="CEM iterations for the first decision (default 15)")
-    r.add_argument("--later-cem-iterations", type=positive, help="CEM iterations for later decisions (default 10)")
+    r.add_argument("--planning-steps", type=positive, help="execution budget (ObstacleReach: 8; push/legacy obstacle: 18; other tasks: 5)")
+    r.add_argument("--horizon", type=positive, help="rollout length (ObstacleReach: 2; push/legacy obstacle: 5; other tasks: 1)")
+    r.add_argument("--cem-iterations", type=positive, help="CEM iterations for the first decision (ObstacleReach: 4; legacy: 15)")
+    r.add_argument("--later-cem-iterations", type=positive, help="CEM iterations for later decisions (ObstacleReach: 2; legacy: 10)")
     r.add_argument("--elite-fraction", type=float, default=0.02, help="CEM elites as a fraction of the candidates")
     r.add_argument("--min-elites", type=positive, default=4)
+    r.add_argument("--proposal-distribution", choices=("legacy", "gaussian"), default="legacy",
+                   help="legacy: bounded spherical translation noise; gaussian: normal noise with fitted std")
+    r.add_argument("--final-selection", choices=("mean", "best"), default="mean",
+                   help="execute the elite mean or the best sampled sequence of the final CEM iteration")
+    r.add_argument("--stage-cost-weight", type=float, default=0.0,
+                   help="blend mean rollout goal similarity with terminal similarity; in [0,1], default0 terminal-only")
+    r.add_argument("--maxnorm", type=float, default=0.3, help="maximum translation per planned action, metres")
+    r.add_argument("--init-std", type=float, help="legacy name for the initial translation proposal scale")
+    r.add_argument("--running-cost", action="store_true",
+                   help="legacy CEM with goal distance summed over every rollout step")
+    r.add_argument("--robot-init-std", type=float, default=0.3, help="initial translation proposal scale")
+    r.add_argument("--momentum-std", type=float, default=0.70, help="old std weight in each CEM refit")
+    r.add_argument("--action-repeat", type=positive, default=2,
+                   help="predictor substeps per planned action (legacy default 2); independent of simulator substeps")
+    r.add_argument("--view-weights", type=float, nargs=2, metavar=("EXTERNAL", "WRIST"),
+                   help="nonnegative visual objective weights, normalized to sum to one (default .5 .5)")
     r.add_argument("--success-distance", type=float, default=0.05,
                    help="reach tasks: success = final end-effector distance to the goal <= this (metres; provisional)")
     r.add_argument("--success-reference", choices=("goal_pose", "target"), default="goal_pose",
@@ -73,9 +124,13 @@ def parser():
     r.add_argument("--reach-min-distance", type=float, default=0.25, help="ObstacleReach start–goal minimum, metres")
     r.add_argument("--reach-max-distance", type=float, default=0.50, help="ObstacleReach start–goal maximum, metres")
     r.add_argument("--obstacle-clearance", type=float, default=0.03, help="metres")
+    r.add_argument("--obstacle-direction", default="random",
+                   choices=("random", "left_to_right", "right_to_left"),
+                   help="task distribution: start on higher/lower robot-base Y side")
+    r.add_argument("--obstacle-endpoint-below-top", type=float, default=None,
+                   help="task variant: endpoint height below fixture top, metres")
     r.add_argument("--obstacle-class",
-                   help="ObstacleReach: robocasa fixture class used as the obstacle (default CoffeeMachine; scene 0 "
-                        "also has Toaster, StandMixer, Accessory)")
+                   help="fixture defining the obstacle; e.g. CoffeeMachine or Toaster")
     r.add_argument("--gpu", default="0")
     r.add_argument("--port", type=int, default=7300)
     r.add_argument("--master-port", type=int, default=29531)
@@ -87,16 +142,20 @@ def parser():
                    help="predictor variant (experiments/quant.py): none = stock fp; w8a8_fused = int8 weights and "
                         "activations with a fused int8 GEMM (the fast one); w8a8_smooth = the same after SmoothQuant "
                         "scaling (experiments/smoothquant.py). int8 modes turn FLOP counting off")
+    r.add_argument("--quant-load-cpu", action=argparse.BooleanOptionalAction,
+                   help="quantize eager predictor on CPU before GPU transfer (avoids temporary FP32 GPU weights)")
     r.add_argument("--smooth-alpha", type=float, default=0.7, help="w8a8_smooth: migration strength (0-1)")
     r.add_argument("--calib-stats", type=Path, default=None,
                    help="w8a8_smooth: calibration stats (default experiments/calib/droid_<size>.pt)")
-    r.add_argument("--maxnorm", type=float, help="CEM per-step translation bound, metres (default 0.3, the paper's "
-                   "ObstacleReach/Push value; DROID per-step moves: median 0.03, 95th percentile 0.10)")
-    r.add_argument("--init-std", type=float, help="CEM initial translation std per decision, metres (default 0.3)")
-    r.add_argument("--view-weights", type=float, nargs=2, metavar=("LEFT", "WRIST"),
-                   help="CEM elite-selection weights of the left (side) and wrist camera views (default 0.5 0.5)")
-    r.add_argument("--running-cost", action="store_true",
-                   help="CEM scores the goal distance after every rollout step (summed) instead of only the last")
+    r.add_argument("--cascade-draft", choices=STEPS, help="CEM candidate cascade: this smaller model scores all "
+                   "candidates and the --model-size target re-scores only its top --rescore (experiments/cascade_planner.py)")
+    r.add_argument("--surrogate-draft", action="store_true",
+                   help="cascade without a draft model: a regression of the target's own scores on the action "
+                        "sequence, refitted every CEM iteration of a decision, picks the --rescore candidates the "
+                        "target scores (experiments/surrogate_draft.py)")
+    r.add_argument("--rescore", type=positive, default=16, help="cascade: candidates the target re-scores per iteration")
+    r.add_argument("--rescore-late", type=positive, help="cascade: re-scored candidates from CEM iteration --late-from on")
+    r.add_argument("--late-from", type=int, help="cascade: first CEM iteration (0-based) that uses --rescore-late")
     r.add_argument("--attn", choices=("sdpa", "sage"), default="sdpa",
                    help="predictor attention: sdpa = stock; sage = 8-bit SageAttention (experiments/sage_attn.py; "
                         "needs pip install --no-deps sageattention==1.0.6)")
@@ -104,8 +163,14 @@ def parser():
                    help="skip the planner's per-batch gc.collect() and GPU->CPU state copy (same numerics)")
     r.add_argument("--report", action=argparse.BooleanOptionalAction, default=True,
                    help="refresh <output>/report after every trial")
-    r.add_argument("--resume", action="store_true", help="reuse this exact configuration and skip completed trials")
+    r.add_argument("--raw-video-only", action=argparse.BooleanOptionalAction,
+                   help="skip post-episode composite video rendering; retain raw camera videos and NPZ metrics")
+    r.add_argument("--resume", action="store_true", help="reuse this configuration and skip completed trials; only increasing --trials is allowed")
     r.add_argument("--dry-run", action="store_true", help="print resolved configuration and commands without running")
+    # None distinguishes an omitted value from an explicit CLI override.
+    for action in r._actions:
+        if action.dest in OBSTACLE_DEFAULTS:
+            action.default = None
     b = sub.add_parser("bench", help="predictor speed, memory and DROID holdout error per variant (no simulator)",
                        description=__import__("experiments.bench", fromlist=["x"]).__doc__,
                        formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -141,6 +206,37 @@ def parser():
     cal.add_argument("--batch-size", type=positive, default=16)
     cal.add_argument("--out", type=Path, help="default experiments/calib/droid_<size>.pt")
     cal.add_argument("--force", action="store_true", help="overwrite an existing stats file")
+    c = sub.add_parser("cascade", help="draft-and-verify with a small draft model: speculative-decoding cost and "
+                       "agreement, and a CEM candidate cascade on DROID clips (no simulator)",
+                       description=__import__("experiments.cascade", fromlist=["x"]).__doc__,
+                       formatter_class=argparse.RawDescriptionHelpFormatter)
+    c.add_argument("--draft", choices=STEPS, default="100m")
+    c.add_argument("--target", choices=STEPS, default="1b")
+    c.add_argument("--tests", nargs="+", choices=["verify", "cascade"], default=["verify", "cascade"])
+    c.add_argument("--models-dir", type=Path, default=Path("models"))
+    c.add_argument("--holdout-data", type=Path, default=Path("data/droid"), help="converted DROID dataset")
+    c.add_argument("--clip-pool", type=positive, default=256, help="encoded clip set to draw from (cached)")
+    c.add_argument("--clip-seed", type=int, default=2026)
+    c.add_argument("--n-verify-clips", type=positive, default=64)
+    c.add_argument("--n-cascade-clips", type=positive, default=16)
+    c.add_argument("--ctx-frames", type=positive, default=2, help="context frames (planner: 2)")
+    c.add_argument("--verify-steps", type=positive, default=5, help="drafted steps per verify pass")
+    c.add_argument("--batch-size", type=positive, default=16, help="candidates per predictor call")
+    c.add_argument("--iters", type=positive, default=10, help="timed repeats (median reported)")
+    c.add_argument("--samples", type=positive, default=64, help="CEM candidates per iteration (N)")
+    c.add_argument("--elites", type=positive, default=4)
+    c.add_argument("--rescore", type=positive, nargs="+", default=[8, 16, 32],
+                   help="cascade: candidates the target re-scores (the draft's top M)")
+    c.add_argument("--cem-iters", type=positive, default=10)
+    c.add_argument("--horizon", type=positive, default=5)
+    c.add_argument("--action-repeat", type=positive, default=1, help="1: one DROID step (0.8 s) per action")
+    c.add_argument("--maxnorm", type=float, default=0.1, help="per-step translation bound (DROID 95th pct: 0.10)")
+    c.add_argument("--robot-init-std", type=float, default=0.1)
+    c.add_argument("--momentum-mean", type=float, default=0.15)
+    c.add_argument("--momentum-std", type=float, default=0.70)
+    c.add_argument("--seed", type=int, default=0)
+    c.add_argument("--no-ranking", action="store_true", help="skip the per-iteration ranking stats")
+    c.add_argument("--out", type=Path, help="write <out> (JSON) and <out>.md")
     s = sub.add_parser("summarize", help="rebuild aggregate JSON/CSV from completed trials")
     s.add_argument("output", type=Path)
     rep = sub.add_parser("report", help="tables, plots and per-episode videos for a run or a ladder")
@@ -154,7 +250,12 @@ def parser():
 
 
 def fill_defaults(a):
-    for source in (PRESETS.get(a.preset, {}), DEFAULTS):
+    if a.init_std is not None and a.robot_init_std is None:
+        a.robot_init_std = PLANNER_DEFAULTS["robot_init_std"]
+    if a.quant == "none" and a.quant_load_cpu is None:
+        a.quant_load_cpu = False
+    task_defaults = OBSTACLE_DEFAULTS if a.task == "obstacle_reach" and a.preset is None else {}
+    for source in (PRESETS.get(a.preset, {}), task_defaults, LEGACY_RUN_DEFAULTS, DEFAULTS):
         for key, value in source.items():
             if getattr(a, key, None) is None:
                 setattr(a, key, value)
@@ -178,8 +279,39 @@ def resolve(a):
     c = vars(a).copy()
     for k in ("command", "resume", "dry_run", "preset", "report"):
         c.pop(k, None)
+    if not c.get("raw_video_only"):
+        c.pop("raw_video_only", None)  # preserve historical default configs for resume
     if not 0 < a.elite_fraction < 1:
         raise ValueError("--elite-fraction must be in (0, 1)")
+    if not 0 <= a.momentum_std < 1 or not 0 < a.maxnorm < float("inf") or not 0 < a.robot_init_std < float("inf"):
+        raise ValueError("require positive finite maxnorm/init std and momentum std in [0, 1)")
+    if a.init_std is None:
+        c.pop("init_std")
+    elif not 0 < a.init_std < float("inf"):
+        raise ValueError("--init-std must be finite and positive")
+    elif a.robot_init_std != PLANNER_DEFAULTS["robot_init_std"]:
+        raise ValueError("use either --init-std or --robot-init-std, not both")
+    if not c["running_cost"]:
+        c.pop("running_cost")
+    elif a.proposal_distribution != "legacy" or a.final_selection != "mean" or a.stage_cost_weight:
+        raise ValueError("--running-cost uses legacy CEM; use --stage-cost-weight 1 with the newer planner options")
+    if c["obstacle_class"] is None:
+        c.pop("obstacle_class")
+    # Omit unchanged defaults so historical configs still resume identically.
+    for key, default in PLANNER_DEFAULTS.items():
+        if c[key] == default:
+            c.pop(key)
+    weights = c.pop("view_weights", None)
+    if weights is not None:
+        if any(not 0 <= w < float("inf") for w in weights) or sum(weights) <= 0:
+            raise ValueError("view weights must be finite, nonnegative and have positive sum")
+        weights = [w / sum(weights) for w in weights]
+        if weights != [0.5, 0.5]:
+            c["view_weights"] = weights
+    if not 0 <= a.stage_cost_weight <= 1:
+        raise ValueError("--stage-cost-weight must be in [0, 1]")
+    if not c["stage_cost_weight"]:
+        c.pop("stage_cost_weight")
     c["elites"] = elites(a.samples, a.elite_fraction, a.min_elites)
     c["scene"] = a.scene if a.scene is not None else (4 if a.task == "push" else 0)
     c["planning_steps"] = a.planning_steps or (18 if a.task in ("obstacle_reach", "push") else 5)
@@ -190,8 +322,10 @@ def resolve(a):
         raise ValueError("--samples must be at least 2 for CEM elite variance")
     if a.samples % c["batch_size"]:
         raise ValueError("--samples must be divisible by --batch-size")
-    if a.seed < 0 or c["scene"] < 0:
-        raise ValueError("seeds must be nonnegative")
+    if a.seed < 0 or c["scene"] < 0 or a.planner_seed_offset < 0:
+        raise ValueError("seeds and planner seed offset must be nonnegative")
+    if not c["planner_seed_offset"]:
+        c.pop("planner_seed_offset")
     if not 0 <= a.reach_min_distance <= a.reach_max_distance or a.obstacle_clearance < 0:
         raise ValueError("invalid distance/clearance range")
     if a.port == a.master_port or not all(0 < p < 65536 for p in (a.port, a.master_port)):
@@ -205,6 +339,10 @@ def resolve(a):
         # are the same as for the fp model of the same size, so take FLOPs from that run.
         print(f"--quant {c['quant']}: FLOP counting turned off (use the fp run's FLOPs)", flush=True)
         c["flops"] = "off"
+    if not c["quant_load_cpu"]:
+        c.pop("quant_load_cpu")
+    elif c["quant"] == "none":
+        raise ValueError("--quant-load-cpu requires --quant other than none")
     smooth_alpha, calib = c.pop("smooth_alpha"), c.pop("calib_stats")
     if c["quant"] == "w8a8_smooth":  # only smooth runs record these, so older configs still --resume
         calib = calib or ROOT / "experiments" / "calib" / f"droid_{a.model_size}.pt"
@@ -217,19 +355,50 @@ def resolve(a):
         c["smooth_alpha"], c["calib_stats"] = smooth_alpha, str(calib.expanduser().resolve())
     if c.pop("attn") == "sage":  # only sage runs record it, so older configs still --resume
         c["attn"] = "sage"
-    for k in ("obstacle_class", "view_weights"):  # only recorded when set, so older configs still --resume
-        if c[k] is None:
-            c.pop(k)
-    for k in ("maxnorm", "init_std"):
-        if c[k] is None:
-            c.pop(k)
-        elif c[k] <= 0:
-            raise ValueError(f"--{k.replace('_', '-')} must be positive")
-    if not c["running_cost"]:
-        c.pop("running_cost")
-    if "view_weights" in c and (min(c["view_weights"]) < 0 or sum(c["view_weights"]) <= 0):
-        raise ValueError("--view-weights must be non-negative and not all zero")
+    draft, rescore, rescore_late, late_from = (c.pop(k) for k in ("cascade_draft", "rescore", "rescore_late",
+                                                                     "late_from"))
+    surrogate = c.pop("surrogate_draft")
+    if surrogate:
+        if draft or rescore_late is not None or late_from is not None:
+            raise ValueError("--surrogate-draft replaces --cascade-draft and takes --rescore only")
+        if rescore >= c["samples"]:
+            raise ValueError("--rescore must be below --samples")
+        c.update(surrogate_draft=True, rescore=rescore)
+    if draft:  # only cascade runs record these, so older configs still --resume
+        if (rescore_late is None) != (late_from is None):
+            raise ValueError("--rescore-late and --late-from go together")
+        if max(rescore, rescore_late or 0) >= c["samples"]:
+            raise ValueError("--rescore (and --rescore-late) must be below --samples")
+        draft_dir = Path(c["models_dir"]) / f"wm-scaling-{draft}-norms"
+        weights = f"cooldown_{draft}_{STEPS[draft]}.pth.tar"
+        if not (draft_dir / weights).is_file():
+            raise FileNotFoundError(f"Missing draft checkpoint: {draft_dir / weights}")
+        c.update(cascade_draft=draft, rescore=rescore, cascade_draft_dir=str(draft_dir), cascade_draft_weights=weights)
+        if c.get("quant", "none") != "none":  # the draft gets the target's --quant variant (and --attn, a global patch)
+            c["cascade_draft_quant"] = c["quant"]
+            if c["quant"] == "w8a8_smooth":
+                draft_calib = ROOT / "experiments" / "calib" / f"droid_{draft}.pt"
+                if not draft_calib.exists():
+                    raise ValueError(f"no calibration stats {draft_calib} for the draft; create it with "
+                                     f"python -m experiments calibrate --model-size {draft}")
+                c["cascade_draft_calib_stats"] = str(draft_calib.resolve())
+        if late_from is not None:
+            c.update(rescore_late=rescore_late, late_from=late_from)
+    if draft or surrogate:
+        # the elites are the target's best among the candidates it re-scores: the same fraction of those, so that the
+        # target still selects (with a quarter of N elites and a quarter of N re-scored, every one would be an elite)
+        c["elites"] = elites(rescore, a.elite_fraction, a.min_elites)
     c["embodiment_id"] = 3
+    if not c["defer_camera_rendering"]:
+        c.pop("defer_camera_rendering")
+    if c["render_samples"] is None:
+        c.pop("render_samples")
+    if c["obstacle_direction"] == "random":
+        c.pop("obstacle_direction")
+    if c["obstacle_endpoint_below_top"] is None:
+        c.pop("obstacle_endpoint_below_top")
+    elif not 0 < c["obstacle_endpoint_below_top"] < float("inf"):
+        raise ValueError("--obstacle-endpoint-below-top must be finite and positive")
     c["schema_version"] = 2
     return c
 
@@ -240,6 +409,14 @@ def commands(c, trial):
               "--camera_width", "320", "--camera_height", "240", "--robot", "PandaOmron", "--chunk_size", "4",
               "--wm_embodiment", "franka_omron_state_delta", "--seed", str(c["scene"] if c["task"] != "push" else 0),
               "--blocking_control", "--blocking_pos_tol", "0.001", "--blocking_max_steps", "200"]
+    if c.get("defer_camera_rendering"):
+        server += ["--defer-camera-rendering"]
+    if "render_samples" in c:
+        server += ["--render-samples", str(c["render_samples"])]
+    if "obstacle_endpoint_below_top" in c:
+        server += ["--obstacle-endpoint-below-top", str(c["obstacle_endpoint_below_top"])]
+    if "obstacle_direction" in c:
+        server += ["--obstacle-direction", c["obstacle_direction"]]
     if c["task"] == "push":
         server += ["--object_push_task", "--object_push_target_kitchen_id", str(c["scene"]),
                    "--object_push_object_name", c["object"], "--object_push_forward_cone_deg", "60", "--object_push_clear_radius", "1.0"]
@@ -263,13 +440,16 @@ def commands(c, trial):
                "--cem", str(c["cem_iterations"]), "--step_cem", str(c["later_cem_iterations"]),
                "--cutoff", str(c["elites"]),  # > 1: an absolute elite count in mpc_utils.cem
                "--samples", str(c["batch_size"]), "--num_batches", str(c["samples"] // c["batch_size"]),
-               "--maxnorm", str(c.get("maxnorm", 0.3)), "--maxgripper", "0.99",
-               "--robot_init_std", str(c.get("init_std", 0.3)), "--gripper_init_std", "0.8",
-               "--momentum_std", "0.70", "--momentum_mean_gripper", "0.15", "--momentum_std_gripper", "0.45",
+               "--maxnorm", str(c.get("maxnorm", 0.3)), "--maxgripper", "0.99", "--robot_init_std", str(c.get("robot_init_std", c.get("init_std", 0.3))), "--gripper_init_std", "0.8",
+               "--momentum_std", str(c.get("momentum_std", 0.70)), "--momentum_mean_gripper", "0.15", "--momentum_std_gripper", "0.45",
                "--execution_prefix", "1", "--closed_loop_context_len", "2", "--gamma", "0.99",
                "--translation_only", "--use_cache", "--load_compiled", "false", "--action_substeps", "1",
-               "--bypass_input", "--view_weights", *map(str, c.get("view_weights", (0.5, 0.5))),
+               "--bypass_input", "--view_weights", *map(str, c.get("view_weights", [0.5, 0.5])),
                "--output_filename", str(trial / "episode")]
+    if "action_repeat" in c:
+        planner += ["--action_repeat", str(c["action_repeat"])]
+    if c.get("raw_video_only"):
+        planner += ["--raw-video-only"]
     return server, planner
 
 
@@ -331,12 +511,24 @@ def run_trial(c, seed):
     env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(ROOT), str(ROOT / "scripts/deployment")]),
                PYTHONNOUSERSITE="1", PYTHONUNBUFFERED="1", MUJOCO_GL="egl", PYOPENGL_PLATFORM="egl",
                CUDA_VISIBLE_DEVICES=c["gpu"], LOCAL_RANK="0", RANK="0", WORLD_SIZE="1", MASTER_ADDR="localhost",
-               MASTER_PORT=str(c["master_port"]), EXPERIMENT_TRIAL=str(trial), EXPERIMENT_SEED=str(seed),
+               MASTER_PORT=str(c["master_port"]), EXPERIMENT_TRIAL=str(trial), EXPERIMENT_TASK_SEED=str(seed),
+               EXPERIMENT_SEED=str(seed + c.get("planner_seed_offset", 0)),
                EXPERIMENT_FLOPS=c["flops"], EXPERIMENT_FAST_PLANNER=str(int(c["fast_planner"])),
+               EXPERIMENT_QUANT_LOAD_CPU=str(int(c.get("quant_load_cpu", False))),
                EXPERIMENT_QUANT=c.get("quant", "none"), EXPERIMENT_SMOOTH_ALPHA=str(c.get("smooth_alpha", "")),
                EXPERIMENT_CALIB_STATS=c.get("calib_stats", ""),
                EXPERIMENT_ATTN=c.get("attn", "sdpa"),
-               EXPERIMENT_RUNNING_COST=str(int(c.get("running_cost", False))))
+               EXPERIMENT_SURROGATE_DRAFT=str(int(c.get("surrogate_draft", False))),
+               EXPERIMENT_CASCADE_DRAFT_DIR=c.get("cascade_draft_dir", ""),
+               EXPERIMENT_CASCADE_DRAFT_WEIGHTS=c.get("cascade_draft_weights", ""),
+               EXPERIMENT_CASCADE_DRAFT_QUANT=c.get("cascade_draft_quant", "none"),
+               EXPERIMENT_CASCADE_DRAFT_CALIB_STATS=c.get("cascade_draft_calib_stats", ""),
+               EXPERIMENT_RESCORE=str(c.get("rescore", "")), EXPERIMENT_RESCORE_LATE=str(c.get("rescore_late", "")),
+               EXPERIMENT_LATE_FROM=str(c.get("late_from", "")),
+               EXPERIMENT_RUNNING_COST=str(int(c.get("running_cost", False))),
+               EXPERIMENT_PROPOSAL_DISTRIBUTION=c.get("proposal_distribution", "legacy"),
+               EXPERIMENT_FINAL_SELECTION=c.get("final_selection", "mean"),
+               EXPERIMENT_STAGE_COST_WEIGHT=str(c.get("stage_cost_weight", 0.0)))
     # Fail before spawning if another experiment owns either port.
     for port in (c["port"], c["master_port"]):
         with socket.socket() as sock:
@@ -371,15 +563,23 @@ def run_trial(c, seed):
 
 
 def prepare(c, resume):
-    """Create (or, with --resume, validate) one run directory and write its config and provenance."""
+    """Create or resume a run; resume may extend its contiguous seed range via more trials.
+
+    Seed, task, planner/model settings, and checkpoint identity must remain unchanged.
+    Existing completed trials are preserved and skipped by the main loop.
+    """
     out = Path(c["output"])
     if out.exists() and any(out.iterdir()):
         if not resume or not (out / "config.json").exists():
             raise ValueError(f"{out} is not empty; use a new directory or --resume")
         old = json.loads((out / "config.json").read_text())
         old.setdefault("quant", "none")  # runs from before --quant existed used the stock model
-        if old != c:
-            raise ValueError(f"--resume requires the identical experiment configuration ({out})")
+        comparable = dict(c)
+        if c["trials"] < old["trials"]:
+            raise ValueError(f"--resume cannot decrease --trials ({out})")
+        comparable["trials"] = old["trials"]
+        if old != comparable:
+            raise ValueError(f"--resume requires identical settings except an increased --trials ({out})")
     out.mkdir(parents=True, exist_ok=True)
     provenance = stage_checkpoint(c)
     if resume and (out / "checkpoint_provenance.json").exists():
@@ -413,6 +613,10 @@ def main():
     if a.command == "calibrate":
         from .bench import calibrate
         calibrate(a, STEPS)
+        return
+    if a.command == "cascade":
+        from .cascade import run
+        run(a, STEPS)
         return
     if a.command == "summarize":
         from .metrics import summarize

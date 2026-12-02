@@ -104,7 +104,7 @@ def trial_metrics(trial, config):
         successes = env_success
     indices = np.flatnonzero(successes)
     first_success = int(indices[0]) + 1 if len(indices) else None
-    module_stats = {name: module_metrics([c for c in efficiency["calls"] if c["module"] == name]) for name in ("encoder", "predictor")}
+    module_stats = {name: module_metrics([c for c in efficiency["calls"] if c["module"] == name]) for name in ("encoder", "predictor", "draft")}
     per_decision = []
     for d in decisions:
         calls = [c for c in efficiency["calls"] if c["decision"] == d["index"] and c["module"] == "predictor"]
@@ -159,7 +159,7 @@ def summarize(output):
         "mean_planning_latency_s": mean([r["planning_latency_total_s"] / r["planning_steps_executed"] for r in rows]),
         "modules": {},
     }
-    for name in ("encoder", "predictor"):
+    for name in ("encoder", "predictor", "draft"):
         all_calls = []
         for row in rows:
             raw = json.loads((output / f"trial_{row['seed']:05d}" / "efficiency.json").read_text())

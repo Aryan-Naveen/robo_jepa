@@ -1,0 +1,422 @@
+[
+  {
+    "source": "outputs/repro_20261201/render_variants/00_hash_0/renderer/render_00.npz",
+    "variant": "variant_default",
+    "changed_channel_values_vs_first": [
+      15,
+      0,
+      12,
+      15,
+      15,
+      0,
+      0,
+      6,
+      0
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/00_hash_0/renderer/render_00.npz",
+    "variant": "variant_no_dither",
+    "changed_channel_values_vs_first": [
+      0,
+      0,
+      0,
+      0,
+      15,
+      15,
+      0,
+      15,
+      15
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/00_hash_0/renderer/render_00.npz",
+    "variant": "variant_no_fog",
+    "changed_channel_values_vs_first": [
+      15,
+      0,
+      0,
+      0,
+      15,
+      0,
+      15,
+      0,
+      0
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/00_hash_0/renderer/render_00.npz",
+    "variant": "variant_no_haze",
+    "changed_channel_values_vs_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      15,
+      0,
+      0
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/00_hash_0/renderer/render_00.npz",
+    "variant": "variant_no_msaa",
+    "changed_channel_values_vs_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/00_hash_0/renderer/render_00.npz",
+    "variant": "variant_no_reflection",
+    "changed_channel_values_vs_first": [
+      15,
+      0,
+      15,
+      0,
+      0,
+      15,
+      15,
+      15,
+      15
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/00_hash_0/renderer/render_00.npz",
+    "variant": "variant_no_shadow",
+    "changed_channel_values_vs_first": [
+      15,
+      0,
+      15,
+      15,
+      0,
+      0,
+      15,
+      15,
+      15
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/00_hash_0/renderer/render_01.npz",
+    "variant": "variant_default",
+    "changed_channel_values_vs_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/00_hash_0/renderer/render_01.npz",
+    "variant": "variant_no_dither",
+    "changed_channel_values_vs_first": [
+      0,
+      0,
+      0,
+      12,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/00_hash_0/renderer/render_01.npz",
+    "variant": "variant_no_fog",
+    "changed_channel_values_vs_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      12
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/00_hash_0/renderer/render_01.npz",
+    "variant": "variant_no_haze",
+    "changed_channel_values_vs_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/00_hash_0/renderer/render_01.npz",
+    "variant": "variant_no_msaa",
+    "changed_channel_values_vs_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/00_hash_0/renderer/render_01.npz",
+    "variant": "variant_no_reflection",
+    "changed_channel_values_vs_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/00_hash_0/renderer/render_01.npz",
+    "variant": "variant_no_shadow",
+    "changed_channel_values_vs_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/01_hash_0/renderer/render_00.npz",
+    "variant": "variant_default",
+    "changed_channel_values_vs_first": [
+      15,
+      15,
+      15,
+      0,
+      3,
+      15,
+      0,
+      15,
+      15
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/01_hash_0/renderer/render_00.npz",
+    "variant": "variant_no_dither",
+    "changed_channel_values_vs_first": [
+      0,
+      0,
+      0,
+      15,
+      0,
+      0,
+      0,
+      0,
+      15
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/01_hash_0/renderer/render_00.npz",
+    "variant": "variant_no_fog",
+    "changed_channel_values_vs_first": [
+      15,
+      15,
+      15,
+      15,
+      15,
+      0,
+      15,
+      15,
+      0
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/01_hash_0/renderer/render_00.npz",
+    "variant": "variant_no_haze",
+    "changed_channel_values_vs_first": [
+      0,
+      15,
+      0,
+      0,
+      0,
+      0,
+      15,
+      0,
+      0
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/01_hash_0/renderer/render_00.npz",
+    "variant": "variant_no_msaa",
+    "changed_channel_values_vs_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/01_hash_0/renderer/render_00.npz",
+    "variant": "variant_no_reflection",
+    "changed_channel_values_vs_first": [
+      0,
+      0,
+      0,
+      0,
+      15,
+      0,
+      0,
+      3,
+      0
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/01_hash_0/renderer/render_00.npz",
+    "variant": "variant_no_shadow",
+    "changed_channel_values_vs_first": [
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      0,
+      0
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/01_hash_0/renderer/render_01.npz",
+    "variant": "variant_default",
+    "changed_channel_values_vs_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      12,
+      12,
+      0
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/01_hash_0/renderer/render_01.npz",
+    "variant": "variant_no_dither",
+    "changed_channel_values_vs_first": [
+      0,
+      12,
+      0,
+      0,
+      0,
+      0,
+      12,
+      0,
+      0
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/01_hash_0/renderer/render_01.npz",
+    "variant": "variant_no_fog",
+    "changed_channel_values_vs_first": [
+      0,
+      12,
+      0,
+      12,
+      12,
+      12,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/01_hash_0/renderer/render_01.npz",
+    "variant": "variant_no_haze",
+    "changed_channel_values_vs_first": [
+      12,
+      12,
+      0,
+      12,
+      0,
+      12,
+      0,
+      12,
+      12
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/01_hash_0/renderer/render_01.npz",
+    "variant": "variant_no_msaa",
+    "changed_channel_values_vs_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/01_hash_0/renderer/render_01.npz",
+    "variant": "variant_no_reflection",
+    "changed_channel_values_vs_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "source": "outputs/repro_20261201/render_variants/01_hash_0/renderer/render_01.npz",
+    "variant": "variant_no_shadow",
+    "changed_channel_values_vs_first": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  }
+]

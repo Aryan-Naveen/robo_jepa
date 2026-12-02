@@ -1,0 +1,33 @@
+{
+  "worktree": "/home/aryannav/mit/courses/fall2026/robojepa/robo_jepa_repro_fixed_20261201",
+  "base_commit": "c64cee9b4f5f3735454d17d85d5f7982297cd6f4",
+  "source_hashes": {
+    "experiments/runner.py": "eefe4fdbb3bd460205e15413a52f1d29abdf66601525cef8fcbcc82fd3f861ba",
+    "experiments/instrument.py": "2d4a6f316ae7abe7809ffbc10bbeb6ab3f967958c9ca32fa19cbbf9957b6ccd8",
+    "experiments/fast_planner.py": "da90b0c33d9555d9ab773849eb5455898c22b82804faa81080027bd9283ae790",
+    "experiments/quant.py": "8f121197f7366ecd9d29375e1ab8c3d17a6c7098cb2acc825bd48aad52bba9d5",
+    "app/robo_jepa/mpc/mpc_utils.py": "b37dc79ca361516bbeb5d2b10f22a9abaf9970346509dd6e68f69487e2529faa",
+    "scripts/deployment/robots/robocasa/robot_env.py": "5a0eab7ea50c31e3e3648af1f38118df8509054ec6f975e4f7b4cd2a09a37568",
+    "scripts/deployment/robots/robocasa/blocking_robot_env.py": "ddafcd3debfa3568fe643933fbd8622b33fcb86c7ef8f8edd2cf786c56773377",
+    "scripts/deployment/robots/robocasa/robot_env_server.py": "7428ac9c8a79400e31f4e110a76ec1297a16de5624a4a3ecf9a935edb6b934b9",
+    "scripts/deployment/agents/world_model/policy_client.py": "d6e5bb40afbf0dafd354beb73cb05f7004487629945e0f0e96f0f02a0fecafe1"
+  },
+  "protocol": "Two independent complete 8-action runs per seed; abort on any saved-array/action/scene/goal-image mismatch; report failures as well as successes.",
+  "seed_order": [
+    13,
+    12,
+    10,
+    11,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+  ],
+  "render_samples": 0,
+  "task_geometry_unchanged": true,
+  "model": "1b",
+  "samples": 256,
+  "deadline_utc": "2026-12-01T21:18:14+00:00"
+}
