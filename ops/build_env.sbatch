@@ -102,7 +102,7 @@ for dropped in rerun-sdk lerobot; do
     echo "ERROR: $dropped survived the drop; aborting"; exit 1
   fi
 done
-echo "--- pin count: canonical $(grep -cE '^      - ' "$SRC_YML"), generated $(grep -cE '^      - ' "$GEN_YML") (expect two fewer) ---"
+echo "--- pin count: canonical $(grep -cE '^      - ' "$SRC_YML"), generated $(grep -cE '^      - ' "$GEN_YML") (expect three fewer: rerun-sdk, lerobot, robocasa) ---"
 for d in robosuite-src robocasa-src; do
   [ -f "$VENDOR/$d/setup.py" ] || { echo "ERROR: $VENDOR/$d/setup.py missing"; exit 1; }
 done
