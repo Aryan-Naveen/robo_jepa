@@ -58,6 +58,22 @@ pop() {
   flock "$LOCK" bash -c "head -n1 '$WORK'; sed -i '1d' '$WORK'"
 }
 
+# A computed port is a guess about a shared machine. Probe it: step forward until a
+# port is free, so another user's job cannot cost us an episode. Checks with bash's
+# own /dev/tcp, so there is no dependency on ss, lsof or python being present.
+rj_free_port() {
+  local p="$1" limit=$(( $1 + 400 ))
+  while [ "$p" -lt "$limit" ]; do
+    if ! (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null; then
+      echo "$p"; return 0
+    fi
+    exec 3<&- 2>/dev/null
+    p=$(( p + 1 ))
+  done
+  echo "$1"   # nothing free in range: fall back to the computed value
+  return 1
+}
+
 # Each concurrent planner needs its own --port and --master-port, and the handoff
 # warns a port stays reserved for 45-90 s after an episode. So each worker gets its
 # own block of ten ports and rotates through them, which means a port is reused
@@ -70,6 +86,8 @@ worker() {
     n=$((n + 1))
     port=$(( 7300 + RJ_PORT_BASE + idx * 10 + n % 10 ))
     mport=$(( 29531 + RJ_PORT_BASE + idx * 10 + n % 10 ))
+    port=$(rj_free_port "$port")
+    mport=$(rj_free_port "$mport")
     # Only `run` takes ports; bench and calibrate do not.
     case "$line" in
       run\ *) line="$line --port $port --master-port $mport" ;;
