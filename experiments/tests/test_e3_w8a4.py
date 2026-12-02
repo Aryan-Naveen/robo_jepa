@@ -69,6 +69,31 @@ class SimulatedBitsTest(unittest.TestCase):
             self.assertIn("simulated", kernels.quant_kernel(name))
         self.assertFalse(kernels.simulated("w8a8_smooth"))
 
+    def test_four_bit_weight_variants_are_registered_and_round_the_weights_to_sixteen_levels(self):
+        """W4A8 and W4A4 (the usual low-bit settings: the weights go to 4 bits) are accepted by run and bench, and a
+        4-bit weight really has at most 16 levels per output channel (no silent fall-back to 8 bits)."""
+        from experiments import quarot
+        from experiments.bench import parse_variant
+        for name in ("w4a8_fake", "w4a8_smooth", "w4a4_fake", "w4a4_smooth", "quarot_w4a8", "quarot_w4a4"):
+            self.assertIn(name, QUANT_MODES)
+            self.assertIn(name, INT8_MODES)
+            self.assertTrue(kernels.simulated(name))
+            self.assertIsNone(kernels.quant_error(name, device="cpu"))
+            self.assertEqual(parse_variant(name + "+sage", QUANT_MODES), (name, True))
+        self.assertEqual(quarot.parse("quarot_w4a8"), dict(w_bits=4, a_bits=8, kv_bits=None))
+        self.assertEqual(quarot.parse("quarot_w4a4"), dict(w_bits=4, a_bits=4, kv_bits=None))  # keys, values not rounded
+        torch.manual_seed(0)
+        model = nn.Sequential(nn.Linear(64, 32), nn.GELU(), nn.Linear(32, 8))
+        released = model[0].weight.data.clone()
+        info = quant.apply_variant(model, "w4a8_fake")
+        self.assertEqual((info["weight_bits"], info["activation_bits"], info["simulated"]), (4, 8, True))
+        self.assertEqual((model[0].w_bits, model[0].a_bits), (4, 8))
+        levels = [len(torch.unique(row)) for row in model[0].weight]
+        self.assertLessEqual(max(levels), 16)
+        self.assertGreater(max(levels), 8)  # and not fewer bits than asked for
+        eight = quant.fake_quant_per_channel(released, 8)
+        self.assertGreater(float((model[0].weight - released).abs().mean()), 4 * float((eight - released).abs().mean()))
+
     def test_embed_suffix_sets_the_bits_of_the_input_layer_only(self):
         """`<variant>_e<bits>`: the predictor's input embedding reads the encoder features, which no method
         reshapes; its activations can be kept at more bits (16 = floating point) than the rest."""

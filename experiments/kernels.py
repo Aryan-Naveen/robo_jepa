@@ -11,6 +11,7 @@ ran, and the torch / CUDA / ROCm versions.
   quant none, fp16, w8a16      floating-point GEMM: always available
   quant w8a8                   torch._int_mm (int8 x int8 -> int32) on the device
   quant w8a8_fused, w8a8_smooth  the same inside a torch.compile graph (Inductor emits a Triton int8 GEMM)
+  quant w8a8_smoothon/both, quarot_*_fused*  the same kernel with run-time SmoothQuant / under QuaRot's rotations
   quant *_fake, w8a4*, quarot* simulated arithmetic in floating point: runs everywhere, gives accuracy only
   attn  sdpa                   torch scaled_dot_product_attention (FlashAttention / memory-efficient backends;
                                AOTriton on ROCm)
@@ -25,7 +26,13 @@ from pathlib import Path
 
 import torch
 
-INT8_COMPILED = ("w8a8_fused", "w8a8_smooth")
+INT8_COMPILED = ("w8a8_fused", "w8a8_smooth", "w8a8_smoothon", "w8a8_smoothboth")
+
+
+def int8_compiled(quant):
+    """Variants whose linears run torch._int_mm inside a compiled graph: the W8A8 ones above, and QuaRot's `_fused`
+    variants (quarot_w8a8[_smooth*]_fused[_offline|_online]; experiments/quarot.py)."""
+    return quant in INT8_COMPILED or (quant.startswith("quarot_") and "_fused" in quant)
 _cache = {}
 _noted = {}
 
@@ -41,6 +48,8 @@ def reset():
 
 def simulated(quant):
     """Variants computed in floating point that only imitate the rounding: accuracy numbers, no speed or memory."""
+    if int8_compiled(quant):
+        return False
     return bool(quant.endswith("_fake") or quant.startswith(("w8a4", "w4a", "quarot")) or re.search(r"_e\d+$", quant))
 
 
@@ -82,10 +91,10 @@ def quant_error(quant, device=None):
     key = ("quant", quant, device)
     if key not in _cache:
         reason = None
-        if device is not None and (quant == "w8a8" or quant in INT8_COMPILED):
+        if device is not None and (quant == "w8a8" or int8_compiled(quant)):
             try:
                 _int_mm_probe(device)
-                if quant in INT8_COMPILED and device != "cpu":
+                if int8_compiled(quant) and device != "cpu":
                     _int_mm_compiled_probe(device)
             except Exception as exc:  # noqa: BLE001  any failure means the kernel is not usable here
                 reason = f"int8 GEMM (torch._int_mm) does not run here: {_first_line(exc)}"
@@ -122,7 +131,7 @@ def require(quant, attn, device=None):
 
 
 def quant_kernel(quant):
-    if quant in INT8_COMPILED:
+    if int8_compiled(quant):
         return "torch._int_mm in a torch.compile graph (Triton int8 GEMM)"
     if quant == "w8a8":
         return "torch._int_mm (eager)"
@@ -161,6 +170,9 @@ def record():
            "attn_used": sage_attn.used() if attn == "sage" else "sdpa"}
     if attn == "sage":
         out["sage_calls"] = {k: v for k, v in sage_attn.STATS.items()}
+    if any(q.startswith("quarot") for q in out["quant_by_model"]):  # which run-time Hadamard ran (kernel / fallback)
+        from . import quarot
+        out["hadamard_calls"], out["hadamard_used"] = dict(quarot.HADAMARD_STATS), quarot.hadamard_used()
     return out
 
 

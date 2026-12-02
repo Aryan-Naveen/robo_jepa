@@ -222,8 +222,10 @@ def bench(a, steps, quant_modes):
             print(gone, flush=True)
             rows.append(gone)
             continue
+        from . import kernels, quarot
+        for key in quarot.HADAMARD_STATS:
+            quarot.HADAMARD_STATS[key] = 0
         wm, info = load(model_dir, weights, quant, sage, a.smooth_alpha, calib)
-        from . import kernels
         r = {"variant": name, "quant": quant, "attn": "sage" if sage else "sdpa", **info}
         if kernels.simulated(quant):
             r["simulated"] = True
@@ -238,6 +240,9 @@ def bench(a, steps, quant_modes):
             from . import sage_attn
             r["sage_calls"] = dict(sage_attn.STATS)
             r["attn_used"] = sage_attn.used()
+        if quant.startswith("quarot"):  # so a timing can never silently be the fallback transform's
+            r["hadamard_calls"] = dict(quarot.HADAMARD_STATS)
+            r["hadamard_used"] = quarot.hadamard_used()
         print({k: round(v, 5) if isinstance(v, float) else v for k, v in r.items() if k != "l1_per_step"}, flush=True)
         rows.append(r)
         del wm

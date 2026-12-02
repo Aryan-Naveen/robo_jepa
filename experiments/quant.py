@@ -14,12 +14,16 @@ of 8; norms, embeddings, attention softmax and the KV cache stay in floating poi
   w8a8_fused  same numerics as w8a8, but quantize -> int8 GEMM -> rescale is one torch.compile graph (max-autotune), so
               Inductor emits a fused Triton int8 GEMM. The fast variant (~8-9% faster predictor steps at 50M/100M)
   w8a8_fake   same numerics as w8a8 simulated in fp32: isolates rounding error from kernel speed
+  w8a8_smooth, w8a8_smoothon, w8a8_smoothboth
+              w8a8_fused after SmoothQuant: folded offline / as a run-time scale at mlp.fc2's input / both
+              (experiments/smoothquant.py). The run-time scale is an argument of the compiled graph below.
 
 Simulated bit widths (accuracy only: computed in fp32, so no speed or memory number; stock PyTorch has no GEMM
 narrower than int8):
   w8a4_fake     8-bit weights per output channel, 4-bit activations per token (symmetric, dynamic)
   w8a4_smooth   the SmoothQuant scaling of w8a8_smooth (experiments/smoothquant.py), then w8a4_fake
-  quarot_*      QuaRot rotations, then simulated weights / activations / KV cache (experiments/quarot.py)
+  quarot_*      QuaRot rotations, then simulated weights / activations / KV cache (experiments/quarot.py);
+                quarot_w8a8_fused is the exception: its linears are w8a8_fused layers, a real kernel
 
 r = S * q, S = max|r| / 127, q = clamp(round(r / S), -128, 127). Ported from the course workspace's tinyml/quant.py.
 """
@@ -49,9 +53,15 @@ def quantize_per_token(x: torch.Tensor):
 
 
 class _QLinearBase(nn.Module):
+    takes_input_scale = False  # a run-time per-channel input scale (smoothquant.ScaledLinear) is honoured
+
     def __init__(self, lin: nn.Linear):
         super().__init__()
         self.in_features, self.out_features = lin.in_features, lin.out_features
+        scale = getattr(lin, "input_scale", None)
+        if scale is not None and not self.takes_input_scale:
+            raise NotImplementedError(f"{type(self).__name__} would drop the layer's run-time input scale")
+        self.register_buffer("input_scale", None if scale is None else scale.detach().float().reshape(1, -1).clone())
         q, s = quantize_per_channel(lin.weight.data.float())
         self.register_buffer("w_int8", q)
         self.register_buffer("w_scale", s)
@@ -133,9 +143,13 @@ class FakeQuantLinear(nn.Module):
         w = lin.weight.data if lin.weight.dtype == torch.float64 else lin.weight.data.float()
         self.register_buffer("weight", fake_quant_per_channel(w, w_bits) if w_bits < 16 else w.clone())
         self.register_buffer("bias", None if lin.bias is None else lin.bias.data.to(w.dtype).clone())
+        scale = getattr(lin, "input_scale", None)  # run-time SmoothQuant (smoothquant.ScaledLinear): x / s first
+        self.register_buffer("input_scale", None if scale is None else scale.detach().to(w.dtype).clone())
 
     def forward(self, x):
         with torch.autocast(x.device.type, enabled=False):  # the caller's half-precision autocast would add its own error
+            if self.input_scale is not None:
+                x = (x if x.dtype == torch.float64 else x.float()) * self.input_scale.to(x.device)
             xq = fake_quant_per_token(x, self.a_bits) if self.a_bits < 16 else x
             return F.linear(xq.to(self.weight.dtype), self.weight, self.bias).to(x.dtype)
 
@@ -147,11 +161,18 @@ import torch._dynamo
 torch._dynamo.config.cache_size_limit = 256  # one static graph per (layer shape, token count)
 
 
-def _w8a8_linear(x, w_int8_t, w_scale, bias, out_dtype: torch.dtype):
+def _w8a8_linear(x, w_int8_t, w_scale, bias, out_dtype: torch.dtype, in_scale=None):
     """quantise (per-token) -> int8 GEMM -> rescale (+bias). Compiled as ONE graph with max-autotune, so Inductor
-    picks a Triton int8 GEMM template and fuses the activation quantisation and the s_x * s_w rescale into it."""
-    xs = x.abs().amax(dim=1, keepdim=True).float().clamp(min=1e-8) / QMAX
-    xq = torch.clamp(torch.round(x.float() / xs), -QMAX - 1, QMAX).to(torch.int8)
+    picks a Triton int8 GEMM template and fuses the activation quantisation and the s_x * s_w rescale into it.
+    `in_scale` [1, K] (run-time SmoothQuant) multiplies the input inside this graph: the per-token maximum and the
+    rounding are pointwise kernels over x already, and the multiply is fused into both, so it adds no pass over x."""
+    if in_scale is None:
+        xs = x.abs().amax(dim=1, keepdim=True).float().clamp(min=1e-8) / QMAX
+        xq = torch.clamp(torch.round(x.float() / xs), -QMAX - 1, QMAX).to(torch.int8)
+    else:
+        xf = x.float() * in_scale
+        xs = xf.abs().amax(dim=1, keepdim=True).clamp(min=1e-8) / QMAX
+        xq = torch.clamp(torch.round(xf / xs), -QMAX - 1, QMAX).to(torch.int8)
     acc = torch._int_mm(xq, w_int8_t)
     y = acc.float() * xs * w_scale
     if bias is not None:
@@ -165,6 +186,7 @@ _w8a8_linear_compiled = torch.compile(_w8a8_linear, mode="max-autotune-no-cudagr
 class W8A8FusedLinear(_QLinearBase):
     """Same numerics as W8A8Linear; the whole quantise/GEMM/rescale chain is compiled and fused (see above)."""
     mode = "w8a8_fused"
+    takes_input_scale = True
 
     def forward(self, x):
         out_dtype = x.dtype if x.dtype in (torch.float16, torch.bfloat16) else torch.float16
@@ -173,7 +195,11 @@ class W8A8FusedLinear(_QLinearBase):
         m = x2.shape[0]
         if m <= 16:
             x2 = F.pad(x2, (0, 0, 0, 17 - m))
-        y = _w8a8_linear_compiled(x2, self.w_int8.t(), self.w_scale[None, :], self.bias, out_dtype)[:m]
+        if self.input_scale is None:  # the call every earlier variant makes, argument for argument
+            y = _w8a8_linear_compiled(x2, self.w_int8.t(), self.w_scale[None, :], self.bias, out_dtype)[:m]
+        else:
+            y = _w8a8_linear_compiled(x2, self.w_int8.t(), self.w_scale[None, :], self.bias, out_dtype,
+                                      self.input_scale)[:m]
         return y.reshape(*shape[:-1], self.out_features)
 
 
@@ -181,6 +207,23 @@ MODES = {"w8a16": W8A16Linear, "w8a8": W8A8Linear, "w8a8_fake": W8A8FakeLinear, 
 
 
 SIMULATED = re.compile(r"^w(\d+)a(\d+)_(fake|smooth)$")
+# SmoothQuant on the int8 kernel: variant -> (offline folds, run-time scale at mlp.fc2); experiments/smoothquant.py
+SMOOTH_REAL = {"w8a8_smooth": (True, False), "w8a8_smoothon": (False, True), "w8a8_smoothboth": (True, True)}
+
+
+def variant_steps(quant):
+    """Which outlier fixes a variant applies, and where: SmoothQuant / QuaRot, offline (folded into weights) / online
+    (a floating-point step at run time)."""
+    steps = dict(smooth_offline=False, smooth_online=False, rotate_offline=False, rotate_online=False)
+    if quant.startswith("quarot"):
+        from .quarot import split
+        _, (steps["smooth_offline"], steps["smooth_online"]), _, steps["rotate_offline"], steps["rotate_online"] = \
+            split(quant)
+    elif quant in SMOOTH_REAL:
+        steps["smooth_offline"], steps["smooth_online"] = SMOOTH_REAL[quant]
+    elif SIMULATED.match(quant):
+        steps["smooth_offline"] = quant.endswith("_smooth")
+    return steps
 
 
 def quantize_model(model: nn.Module, mode: str, skip=(), factory=None):
@@ -218,7 +261,7 @@ def apply_variant(model: nn.Module, quant: str, smooth_alpha=None, calib_stats=N
                                         f"is substituted.")
     quant, embed_bits = split_embed_bits(quant)
     if embed_bits is not None:
-        if not (quant.startswith("quarot") or SIMULATED.match(quant)):
+        if not (quant.startswith("quarot") or SIMULATED.match(quant)) or quant.endswith("_fused"):
             raise ValueError(f"the _e<bits> suffix needs a simulated variant, not {quant!r}")
         kernels.note(quant=f"{quant}_e{embed_bits}")
         info = _apply_simulated(model, quant, smooth_alpha, calib_stats)
@@ -229,10 +272,10 @@ def apply_variant(model: nn.Module, quant: str, smooth_alpha=None, calib_stats=N
     if quant.startswith("quarot") or (SIMULATED.match(quant) and quant not in ("w8a8_fake", "w8a8_smooth")):
         return _apply_simulated(model, quant, smooth_alpha, calib_stats)
     info = {}
-    if quant == "w8a8_smooth":
-        from .smoothquant import smooth_model
-        smoothed = smooth_model(model, torch.load(calib_stats), smooth_alpha)
-        info = {"smooth_alpha": smooth_alpha, "calib_stats": str(calib_stats), "smoothed_linears": len(smoothed)}
+    if quant in SMOOTH_REAL:  # SmoothQuant offline and / or at run time, then the int8 kernel
+        from .smoothquant import apply_smoothing
+        info = apply_smoothing(model, torch.load(calib_stats), smooth_alpha, *SMOOTH_REAL[quant])
+        info["calib_stats"] = str(calib_stats)
         quant = "w8a8_fused"
     info["quantized_linears"] = len(quantize_model(model, quant))
     return info
@@ -254,7 +297,7 @@ def _apply_simulated(model, quant, smooth_alpha, calib_stats):
     info = {}
     if quant.startswith("quarot"):
         from .quarot import apply_quarot
-        return apply_quarot(model, quant)
+        return apply_quarot(model, quant, smooth_alpha=smooth_alpha, calib_stats=calib_stats)
     sim = SIMULATED.match(quant)
     if sim:
         w_bits, a_bits = int(sim.group(1)), int(sim.group(2))

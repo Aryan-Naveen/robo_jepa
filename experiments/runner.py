@@ -14,10 +14,22 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 # Simulated in floating point (accuracy only; experiments/quant.py, experiments/quarot.py, experiments/kernels.py)
-SIMULATED_MODES = ("w8a4_fake", "w8a4_smooth", "quarot_fp", "quarot_w8a8", "quarot_w8a4", "quarot_w8a8_kv8",
-                   "quarot_w8a4_kv4", "quarot_w4a4_kv4")
-QUANT_MODES = ("none", "fp16", "w8a16", "w8a8", "w8a8_fused", "w8a8_fake", "w8a8_smooth") + SIMULATED_MODES
-INT8_MODES = ("w8a16", "w8a8", "w8a8_fused", "w8a8_fake", "w8a8_smooth") + SIMULATED_MODES
+SIMULATED_MODES = ("w8a4_fake", "w8a4_smooth", "w4a8_fake", "w4a8_smooth", "w4a4_fake", "w4a4_smooth", "quarot_fp", "quarot_w8a8", "quarot_w8a4",
+                   "quarot_w4a8", "quarot_w4a4", "quarot_w8a8_kv8", "quarot_w8a4_kv4", "quarot_w4a4_kv4",
+                   "quarot_w8a8_offline", "quarot_w8a8_online", "quarot_w8a8_smooth", "quarot_w8a8_smooth_offline")
+# W8A8 on the real int8 kernel with an outlier fix applied offline (folded into weights) and / or online (a run-time
+# step): run-time SmoothQuant (experiments/smoothquant.py) and the QuaRot rotations (experiments/quarot.py)
+W8A8_GRID_MODES = ("w8a8_smoothon", "w8a8_smoothboth", "quarot_w8a8_fused", "quarot_w8a8_fused_offline",
+                   "quarot_w8a8_fused_online", "quarot_w8a8_smooth_fused", "quarot_w8a8_smooth_fused_offline",
+                   "quarot_w8a8_smoothon_fused", "quarot_w8a8_smoothboth_fused", "quarot_w8a8_smoothboth_fused_offline")
+QUANT_MODES = ("none", "fp16", "w8a16", "w8a8", "w8a8_fused", "w8a8_fake", "w8a8_smooth") + SIMULATED_MODES \
+    + W8A8_GRID_MODES
+INT8_MODES = ("w8a16", "w8a8", "w8a8_fused", "w8a8_fake", "w8a8_smooth") + SIMULATED_MODES + W8A8_GRID_MODES
+
+
+def smoothed(quant):
+    """Variants that read SmoothQuant calibration statistics."""
+    return "_smooth" in quant
 STEPS = {"22m": "150k", "50m": "120k", "100m": "150k", "300m": "300k", "1b": "300k", "2b": "450k", "4b": "450k", "8b": "300k"}
 TASKS = ("reach", "object_reach", "obstacle_reach", "push")
 # Presets fill only the options left unset on the command line.
@@ -356,7 +368,7 @@ def resolve(a):
     elif c["quant"] == "none":
         raise ValueError("--quant-load-cpu requires --quant other than none")
     smooth_alpha, calib = c.pop("smooth_alpha"), c.pop("calib_stats")
-    if c["quant"].endswith("_smooth"):  # only smooth runs record these, so older configs still --resume
+    if smoothed(c["quant"]):  # only smooth runs record these, so older configs still --resume
         calib = calib or ROOT / "experiments" / "calib" / f"droid_{a.model_size}.pt"
         if not calib.exists():
             raise ValueError(f"no calibration stats {calib}; available sizes: "
@@ -401,7 +413,7 @@ def resolve(a):
         # the draft gets the target's --quant variant unless --cascade-draft-quant sets its own (--attn is a global patch)
         if (draft_quant or c.get("quant", "none")) != "none":
             c["cascade_draft_quant"] = draft_quant or c["quant"]
-            if c["cascade_draft_quant"].endswith("_smooth"):
+            if smoothed(c["cascade_draft_quant"]):
                 draft_calib = ROOT / "experiments" / "calib" / f"droid_{draft}.pt"
                 if not draft_calib.exists():
                     raise ValueError(f"no calibration stats {draft_calib} for the draft; create it with "
