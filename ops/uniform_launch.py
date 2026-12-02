@@ -19,6 +19,13 @@ import sys
 
 
 def main() -> None:
+    # `python ops/uniform_launch.py` puts ops/ on sys.path[0], NOT the repo root,
+    # so runpy cannot find the `experiments` package the way `python -m` would.
+    # Put the repo root first explicitly.
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if root not in sys.path:
+        sys.path.insert(0, root)
+
     n = max(1, int(os.environ.get("RJ_THREADS", "1")))
     for var in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
                 "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
