@@ -36,6 +36,24 @@ if ! command -v ffmpeg >/dev/null 2>&1; then
   [ -x "$RJ_BIN/ffmpeg" ] && export PATH="$RJ_BIN:$PATH"
 fi
 
+# Which tree is this, and is it the one intended? Three failures in one night
+# came from running this repository out of two directories: a nested clone that
+# put a stray `src` package on the planner's import path, relative output paths
+# that wrote finished cells into the wrong tree, and a stale checkout that
+# accepted a new setting and silently ignored it. So every run states its commit,
+# and refuses to start if RJ_EXPECT_COMMIT is set and does not match.
+# Note the limit honestly: this cannot catch being invoked from an OLDER copy of
+# this script, which is the exact shape of that third failure. Only having one
+# checkout fixes that; this guards against a tree that has merely fallen behind.
+RJ_REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+RJ_HEAD="$(git -C "$RJ_REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+RJ_DIRTY="$(git -C "$RJ_REPO_ROOT" status --porcelain 2>/dev/null | head -1)"
+echo "[uniform] repo=$RJ_REPO_ROOT head=$RJ_HEAD${RJ_DIRTY:+ DIRTY}"
+if [ -n "${RJ_EXPECT_COMMIT:-}" ] && [ "$RJ_HEAD" != "$RJ_EXPECT_COMMIT" ]; then
+  echo "[uniform] ABORT: expected commit $RJ_EXPECT_COMMIT but this tree is at $RJ_HEAD" >&2
+  exit 3
+fi
+
 echo "[uniform] node=$(hostname) cpus=$RJ_THREADS mem=${SLURM_MEM_PER_NODE:-unset} gpu=${CUDA_VISIBLE_DEVICES:-unset}"
 
 # Co-tenancy, recorded for every run so any number quoted in seconds carries the
