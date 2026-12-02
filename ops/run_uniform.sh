@@ -38,6 +38,14 @@ fi
 
 echo "[uniform] node=$(hostname) cpus=$RJ_THREADS mem=${SLURM_MEM_PER_NODE:-unset} gpu=${CUDA_VISIBLE_DEVICES:-unset}"
 
+# Co-tenancy, recorded for every run so any number quoted in seconds carries the
+# conditions it was measured under. This node is shared: other projects hold GPUs
+# in their own allocations, and CPU-only jobs from the preemptable partition keep
+# running because a GPU request never displaces them.
+echo "[uniform] loadavg=$(cut -d' ' -f1-3 /proc/loadavg)"
+echo "[uniform] gpu-holders-on-node: $(squeue -h -w "$(hostname -s)" -o '%u:%b' 2>/dev/null | grep -v ':N/A' | sort | tr '\n' ' ')"
+echo "[uniform] jobs-on-node: $(squeue -h -w "$(hostname -s)" -o '%u' 2>/dev/null | sort | uniq -c | tr '\n' ' ')"
+
 # --verify-env runs the environment check instead of an experiment, under the
 # same thread pinning, so what it reports is what the runs will see.
 if [ "${1:-}" = "--verify-env" ]; then
