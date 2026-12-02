@@ -10,27 +10,48 @@
 #
 # Usage:
 #   ops/holder_queue.sh cells.txt 31290321 31290322 31290323
+#   ops/holder_queue.sh --shared /tmp/holderq.XXXXXX 31296519
 # where cells.txt has one `experiments` argument list per line, e.g.
 #   run --task obstacle_reach --model-size 1b --samples 64 --output outputs/e1/...
 # Blank lines and lines starting with # are skipped.
+#
+# --shared takes an EXISTING queue's work file instead of copying a command file,
+# so a holder that frees up mid-run can join a queue already in progress rather
+# than needing its cells split off by hand. Every instance pops under the same
+# flock, so no cell is ever handed to two holders -- which matters because two
+# runs writing one output directory would corrupt it. The instance that owns the
+# file (the one started without --shared) is the only one that deletes it.
 set -uo pipefail
 
-if [ $# -lt 2 ]; then
-  echo "usage: $0 <cmdfile> <holder_jobid> [holder_jobid...]" >&2
+SHARED=""
+if [ "${1:-}" = "--shared" ]; then SHARED="${2:-}"; shift 2; fi
+
+if { [ -n "$SHARED" ] && [ $# -lt 1 ]; } || { [ -z "$SHARED" ] && [ $# -lt 2 ]; }; then
+  echo "usage: $0 [--shared <workfile>] <cmdfile> <holder_jobid> [holder_jobid...]" >&2
   exit 2
 fi
-CMDFILE="$1"; shift
+if [ -z "$SHARED" ]; then CMDFILE="$1"; shift; fi
 HOLDERS=("$@")
 : "${RJ_CPUS:=8}"
+# Offset this instance's port blocks so two instances never collide.
+: "${RJ_PORT_BASE:=0}"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-WORK="$(mktemp "${TMPDIR:-/tmp}/holderq.XXXXXX")"
-LOCK="$WORK.lock"
-grep -vE '^[[:space:]]*(#|$)' "$CMDFILE" > "$WORK"
-: > "$LOCK"
-TOTAL=$(wc -l < "$WORK" | tr -d ' ')
-echo "[queue] $TOTAL runs over ${#HOLDERS[@]} holders, $RJ_CPUS cores each"
-trap 'rm -f "$WORK" "$LOCK"' EXIT
+if [ -n "$SHARED" ]; then
+  WORK="$SHARED"
+  LOCK="$WORK.lock"
+  [ -f "$WORK" ] || { echo "no such shared work file: $WORK" >&2; exit 2; }
+  [ -f "$LOCK" ] || : > "$LOCK"
+  echo "[queue] joining shared queue $WORK with ${#HOLDERS[@]} holder(s), $RJ_CPUS cores each"
+else
+  WORK="$(mktemp "${TMPDIR:-/tmp}/holderq.XXXXXX")"
+  LOCK="$WORK.lock"
+  grep -vE '^[[:space:]]*(#|$)' "$CMDFILE" > "$WORK"
+  : > "$LOCK"
+  TOTAL=$(wc -l < "$WORK" | tr -d ' ')
+  echo "[queue] $TOTAL runs over ${#HOLDERS[@]} holders, $RJ_CPUS cores each"
+  trap 'rm -f "$WORK" "$LOCK"' EXIT
+fi
 
 pop() {
   # Atomically take the first remaining line.
@@ -47,8 +68,8 @@ worker() {
     line="$(pop)"
     [ -n "$line" ] || break
     n=$((n + 1))
-    port=$(( 7300 + idx * 10 + n % 10 ))
-    mport=$(( 29531 + idx * 10 + n % 10 ))
+    port=$(( 7300 + RJ_PORT_BASE + idx * 10 + n % 10 ))
+    mport=$(( 29531 + RJ_PORT_BASE + idx * 10 + n % 10 ))
     # Only `run` takes ports; bench and calibrate do not.
     case "$line" in
       run\ *) line="$line --port $port --master-port $mport" ;;
