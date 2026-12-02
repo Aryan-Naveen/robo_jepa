@@ -20,6 +20,22 @@ export MUJOCO_GL=egl PYOPENGL_PLATFORM=egl
 export PYTHONNOUSERSITE=1
 export PYTHONHASHSEED=0
 
+# The planner shells out to `ffmpeg` to write episode videos, and ffmpeg is
+# neither in environment-cu128.yml nor on PATH on this cluster, so an episode
+# ran to completion and then died at the video step with "Program 'ffmpeg' is
+# not found". imageio-ffmpeg IS pinned in the environment and ships a static
+# build, so expose that rather than depending on a system package or a module:
+# it is the same binary on every node and it is versioned with the env.
+if ! command -v ffmpeg >/dev/null 2>&1; then
+  RJ_BIN="$RJ_ENV/rj_bin"
+  if [ ! -x "$RJ_BIN/ffmpeg" ]; then
+    mkdir -p "$RJ_BIN"
+    _ff=$("$RJ_ENV/bin/python" -c "import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())" 2>/dev/null || true)
+    [ -n "$_ff" ] && [ -x "$_ff" ] && ln -sf "$_ff" "$RJ_BIN/ffmpeg"
+  fi
+  [ -x "$RJ_BIN/ffmpeg" ] && export PATH="$RJ_BIN:$PATH"
+fi
+
 echo "[uniform] node=$(hostname) cpus=$RJ_THREADS mem=${SLURM_MEM_PER_NODE:-unset} gpu=${CUDA_VISIBLE_DEVICES:-unset}"
 
 # --verify-env runs the environment check instead of an experiment, under the
