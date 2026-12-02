@@ -42,9 +42,15 @@ def load(model_dir, weights, quant, attn, smooth_alpha, calib_stats, encoder=Fal
     from . import math_attn, sage_attn
     from .quant import apply_variant
     # The two attention patches target the same function, so they are exclusive.
+    # Clear BOTH before applying either: remove() restores the captured original,
+    # so removing the unused mode after applying the wanted one wipes it.
     attn = "sage" if attn is True else ("" if attn is False else attn)
-    sage_attn.apply() if attn == "sage" else sage_attn.remove()
-    math_attn.apply() if attn == "math" else math_attn.remove()
+    sage_attn.remove()
+    math_attn.remove()
+    if attn == "sage":
+        sage_attn.apply()
+    elif attn == "math":
+        math_attn.apply()
     wm = WorldModel.load_pretrained(str(model_dir), weights_filename=weights, load_decoder=False,
                                     load_encoder=encoder, device="cpu")
     wm.eval()
@@ -203,9 +209,12 @@ def bench(a, steps, quant_modes):
             t = time.time()
             r.update(holdout_error(wm, clips, a.holdout_batch_size, a.clip_seed))
             r["holdout_s"] = time.time() - t
-        if sage:
+        if attn == "sage":
             from . import sage_attn
             r["sage_calls"] = dict(sage_attn.STATS)
+        elif attn == "math":
+            from . import math_attn
+            r["math_calls"] = dict(math_attn.STATS)
         print({k: round(v, 5) if isinstance(v, float) else v for k, v in r.items() if k != "l1_per_step"}, flush=True)
         rows.append(r)
         del wm
