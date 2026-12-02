@@ -33,6 +33,20 @@
 #   are dropped and every remaining version stays identical to the canonical
 #   file.
 #
+# That alone is still not enough, because robocasa's OWN setup.py lists
+# `lerobot==0.3.3` in install_requires, so pip pulls the same unsatisfiable
+# chain back in through robocasa however the yml is written. robocasa is
+# therefore installed separately with --no-deps, AFTER the environment is
+# otherwise complete. That is safe here and not a shortcut: every one of
+# robocasa's eighteen requirements is already pinned explicitly in the
+# canonical yml (numpy, numba, scipy, mujoco, pygame, Pillow, opencv-python,
+# pyyaml, pynput, tqdm, termcolor, imageio, h5py, lxml, hidapi, tianshou,
+# gymnasium), so the only thing --no-deps leaves out is lerobot, which is the
+# package being dropped on purpose. The build verifies each of those
+# requirements is present afterwards rather than assuming it.
+# robosuite needs none of this: its install_requires has no lerobot, so it
+# installs normally from its local source tree.
+#
 # Every other pin was pre-flighted against PyPI for existence and for
 # linux/x86_64 wheel compatibility with glibc 2.28; rerun-sdk was the only
 # failure. One pin is yanked upstream but still installs because it is pinned
@@ -67,13 +81,19 @@ fi
 SRC_YML="$REPO/experiments/environment-cu128.yml"
 GEN_YML="$LOGDIR/environment-cu128-local.${SLURM_JOB_ID:-manual}.yml"
 sed -e "s|robosuite @ git+https://github.com/ARISE-Initiative/robosuite@5ce6643f3092639d08f7b0f90ed1c6a84f50552c|robosuite @ file://$VENDOR/robosuite-src|" \
-    -e "s|robocasa @ git+https://github.com/robocasa/robocasa@456174f62b89b8fca99eaaf33949c29fec9cfc2a|robocasa @ file://$VENDOR/robocasa-src|" \
+    -e "/robocasa @ git+https:/d" \
     -e "/rerun-sdk==0.22.1/d" \
     -e "/lerobot==0.3.3/d" \
     "$SRC_YML" > "$GEN_YML"
 
-echo "--- substitutions applied (must be 2) ---"
+echo "--- rewrite check: robosuite redirected, robocasa removed (installed later, --no-deps) ---"
 grep -nE "robosuite|robocasa" "$GEN_YML" || true
+if grep -q "robocasa" "$GEN_YML"; then
+  echo "ERROR: robocasa survived removal from the yml; aborting"; exit 1
+fi
+if ! grep -q "robosuite @ file://" "$GEN_YML"; then
+  echo "ERROR: robosuite was not redirected to the local tree; aborting"; exit 1
+fi
 if grep -q "git+https" "$GEN_YML"; then
   echo "ERROR: a git+https requirement survived the rewrite; aborting"; grep -n "git+https" "$GEN_YML"; exit 1
 fi
@@ -93,6 +113,29 @@ date
 conda env create --prefix "$TARGET" --file "$GEN_YML" --yes
 echo "--- conda rc=$? ---"
 date
+
+echo "--- robocasa, --no-deps (its lerobot requirement is unsatisfiable here) ---"
+"$TARGET/bin/pip" install --no-deps --no-input "file://$VENDOR/robocasa-src"
+
+echo "--- confirm robocasa's own requirements are all satisfied anyway ---"
+"$TARGET/bin/python" - <<'PYCHK'
+import importlib.metadata as md
+# robocasa setup.py install_requires, minus lerobot which is dropped on purpose
+need = ["numpy", "numba", "scipy", "mujoco", "pygame", "Pillow", "opencv-python",
+        "pyyaml", "pynput", "tqdm", "termcolor", "imageio", "h5py", "lxml",
+        "hidapi", "tianshou", "gymnasium"]
+missing = []
+for p in need:
+    try:
+        print("  %-16s %s" % (p, md.version(p)))
+    except Exception:
+        missing.append(p)
+        print("  %-16s MISSING" % p)
+raise SystemExit(1 if missing else 0)
+PYCHK
+if [ $? -ne 0 ]; then
+  echo "ERROR: robocasa installed with --no-deps but a requirement is missing; aborting"; exit 1
+fi
 
 echo "--- sageattention (not in the yml) ---"
 "$TARGET/bin/pip" install --no-deps --no-input sageattention==1.0.6
