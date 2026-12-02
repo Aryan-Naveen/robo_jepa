@@ -1,0 +1,120 @@
+diff --git a/app/robo_jepa/mpc/mpc_utils.py b/app/robo_jepa/mpc/mpc_utils.py
+index 7c09677..aa3391c 100644
+--- a/app/robo_jepa/mpc/mpc_utils.py
++++ b/app/robo_jepa/mpc/mpc_utils.py
+@@ -311,6 +311,10 @@ def cem(
+         for j, w in enumerate(view_weights):
+             returns[:, j] *= w
+         top_sims = returns.sum(1).cpu().topk(cutoff_n, largest=True)
++        import os as _repro_os
++        if _repro_os.environ.get("REPRO_TRACE") and global_step == 0:
++            from pathlib import Path as _ReproPath
++            torch.save({"actions": action_stats.cpu(), "scores": returns.cpu(), "elite_indices": top_sims.indices.cpu(), "goal": goal_features.detach().cpu(), "features": wm_state.features.detach().cpu()}, _ReproPath(_repro_os.environ["EXPERIMENT_TRIAL"]) / "repro" / f"cem_{step:02d}.pt")
+         if verbose and rank == 0:
+             top_view_sims = sims[top_sims.indices]
+             view_sims = "; ".join(
+diff --git a/experiments/instrument.py b/experiments/instrument.py
+index c6ebb4f..ae2dd4d 100644
+--- a/experiments/instrument.py
++++ b/experiments/instrument.py
+@@ -66,6 +66,11 @@ class Recorder:
+                 output = function(*args, **kwargs)
+             if cuda:
+                 torch.cuda.synchronize(tensor.device)
++            if os.environ.get("REPRO_TRACE") and module == "encoder":
++                directory = Path(os.environ["EXPERIMENT_TRIAL"]) / "repro"
++                directory.mkdir(exist_ok=True)
++                index = sum(c["module"] == "encoder" for c in self.calls)
++                torch.save({"input": tensor.detach().cpu(), "output": output.detach().cpu()}, directory / f"encoder_{index:02d}.pt")
+             elapsed = time.perf_counter() - start
+             features = output[0] if isinstance(output, tuple) else output
+             # Count visual embeddings, excluding channel dimension. Predictor output
+@@ -273,6 +278,8 @@ def main():
+             original_load, cls, args, kwargs, quant, load_cpu=load_cpu,
+             smooth_alpha=float(os.environ.get("EXPERIMENT_SMOOTH_ALPHA") or 0),
+             calib_stats=os.environ.get("EXPERIMENT_CALIB_STATS"))
++        if os.environ.get("REPRO_TRACE"):
++            write_json(trial / "repro_flags.json", {"cudnn_benchmark": torch.backends.cudnn.benchmark, "cudnn_deterministic": torch.backends.cudnn.deterministic, "deterministic_algorithms": torch.are_deterministic_algorithms_enabled(), "matmul_tf32": torch.backends.cuda.matmul.allow_tf32, "cudnn_tf32": torch.backends.cudnn.allow_tf32})
+         from .quant import model_size_bytes
+         n_quantized = smooth.pop("quantized_linears")
+         if "smoothed_linears" in smooth:
+@@ -323,6 +330,10 @@ def main():
+             recorder.decisions.append({"index": recorder.decision, "global_step": kwargs.get("global_step"),
+                                        "latency_s": time.perf_counter() - start,
+                                        "first_call": first, "last_call_exclusive": len(recorder.calls)})
++            if os.environ.get("REPRO_TRACE") and len(recorder.decisions) == 1:
++                torch.save(result, trial / "repro" / "cem_result.pt")
++                if not os.environ.get("REPRO_CONTINUE"):
++                    raise SystemExit("REPRO: first decision captured; intentional diagnostic stop")
+             return result
+         finally:
+             recorder.decision = None
+diff --git a/scripts/deployment/robots/robocasa/robot_env.py b/scripts/deployment/robots/robocasa/robot_env.py
+index 2f1b693..8c13811 100644
+--- a/scripts/deployment/robots/robocasa/robot_env.py
++++ b/scripts/deployment/robots/robocasa/robot_env.py
+@@ -982,11 +982,64 @@ class RoboCasaEnv:
+         W = self._config["camera_width"]
+         sim = self._env.sim
+         sim.forward()  # ensure kinematics consistent with current qpos
++        import os as _repro_os
++        if _repro_os.environ.get("REPRO_NO_MSAA") and sim.model.vis.quality.offsamples != 0:
++            sim.model.vis.quality.offsamples = 0
++            context = sim._render_context_offscreen
++            context.gl_ctx.make_current()
++            context.con.free()
++            context._set_mujoco_context_and_buffers()
+         img_dict = {}
+         for idx, cam_name in enumerate(self._config["camera_names"]):
+             img = sim.render(height=H, width=W, camera_name=cam_name)[::-1].copy()
+             img_dict[f"img_{idx}"] = img
+ 
++        import os as _repro_os
++        if _repro_os.environ.get("REPRO_RENDER_DIR"):
++            from pathlib import Path as _ReproPath
++            directory = _ReproPath(_repro_os.environ["REPRO_RENDER_DIR"])
++            directory.mkdir(parents=True, exist_ok=True)
++            index = getattr(self, "_repro_render_index", 0)
++            self._repro_render_index = index + 1
++            (directory / f"model_{index:02d}.xml").write_text(sim.model.get_xml())
++            arrays = {}
++            for prefix, owner, keys in [("model", sim.model, ["geom_pos", "geom_quat", "geom_rgba", "geom_matid", "body_pos", "body_quat", "light_pos", "light_dir", "tex_data"]), ("data", sim.data, ["qpos", "qvel", "geom_xpos", "geom_xmat", "light_xpos", "light_xdir"])]:
++                for key in keys:
++                    if hasattr(owner, key):
++                        arrays[f"{prefix}_{key}"] = np.array(getattr(owner, key))
++            for cam_idx, cam in enumerate(self._config["camera_names"]):
++                for repeat in range(3):
++                    arrays[f"img_{cam_idx}_repeat_{repeat}"] = sim.render(height=H, width=W, camera_name=cam)[::-1].copy()
++            if _repro_os.environ.get("REPRO_RENDER_VARIANTS"):
++                import mujoco as _mj
++                from OpenGL import GL as _gl
++                context = sim._render_context_offscreen
++                flags = context.scn.flags.copy()
++                variants = {"default": [], "no_shadow": [_mj.mjtRndFlag.mjRND_SHADOW], "no_reflection": [_mj.mjtRndFlag.mjRND_REFLECTION], "no_fog": [_mj.mjtRndFlag.mjRND_FOG], "no_haze": [_mj.mjtRndFlag.mjRND_HAZE]}
++                for variant, disabled in variants.items():
++                    context.scn.flags[:] = flags
++                    for flag in disabled:
++                        context.scn.flags[flag] = 0
++                    for repeat in range(10):
++                        arrays[f"variant_{variant}_{repeat}"] = sim.render(height=H, width=W, camera_name=self._config["camera_names"][0])[::-1].copy()
++                context.scn.flags[:] = flags
++                context.gl_ctx.make_current()
++                was_dither = _gl.glIsEnabled(_gl.GL_DITHER)
++                _gl.glDisable(_gl.GL_DITHER)
++                for repeat in range(10):
++                    arrays[f"variant_no_dither_{repeat}"] = sim.render(height=H, width=W, camera_name=self._config["camera_names"][0])[::-1].copy()
++                if was_dither:
++                    _gl.glEnable(_gl.GL_DITHER)
++                old_samples = sim.model.vis.quality.offsamples
++                sim.model.vis.quality.offsamples = 0
++                context.con.free()
++                context._set_mujoco_context_and_buffers()
++                for repeat in range(10):
++                    arrays[f"variant_no_msaa_{repeat}"] = sim.render(height=H, width=W, camera_name=self._config["camera_names"][0])[::-1].copy()
++                sim.model.vis.quality.offsamples = old_samples
++                context.con.free()
++                context._set_mujoco_context_and_buffers()
++            np.savez(directory / f"render_{index:02d}.npz", **arrays, **img_dict)
+         time_end = time.perf_counter() * 1000
+         return {
+             "pose": proprio.astype(np.float64),

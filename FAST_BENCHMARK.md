@@ -1,5 +1,7 @@
 # Fast ObstacleReach benchmark
 
+For the newer short-horizon CoffeeMachine configuration, 7/10→9/10 sample-budget comparison, and current follow-up study, see [Faster evaluation and feasible tasks](BENCHMARK_SPEED_AND_SR.md). This page preserves the earlier Toaster study.
+
 A full ObstacleReach evaluation (see [REPRODUCE_REPORTS.md](REPRODUCE_REPORTS.md)) takes too long to iterate on. At
 N = 64, 100M needs about 85 min for 10 episodes and 1B about 5 h. We wanted a setting that:
 
@@ -13,7 +15,7 @@ This page covers what we tried, what we settled on, and how long it takes. The o
 ## Current decision
 
 ```bash
-python -m experiments run --task obstacle_reach --model-size 100m --obstacle-class Toaster \
+python -m experiments run --preset legacy --task obstacle_reach --model-size 100m --obstacle-class Toaster \
   --reach-min-distance 0.15 --planning-steps 16 --horizon 5 --cem-iterations 5 --later-cem-iterations 3 \
   --samples 32 --trials 5 --maxnorm 0.1 --init-std 0.1 --running-cost --view-weights 0.8 0.2 \
   --quant w8a8_smooth --attn sage --output results/toaster_bench_100m/n0032
