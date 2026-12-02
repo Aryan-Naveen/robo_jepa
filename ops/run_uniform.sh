@@ -21,4 +21,11 @@ export PYTHONNOUSERSITE=1
 export PYTHONHASHSEED=0
 
 echo "[uniform] node=$(hostname) cpus=$RJ_THREADS mem=${SLURM_MEM_PER_NODE:-unset} gpu=${CUDA_VISIBLE_DEVICES:-unset}"
+
+# --verify-env runs the environment check instead of an experiment, under the
+# same thread pinning, so what it reports is what the runs will see.
+if [ "${1:-}" = "--verify-env" ]; then
+  exec "$RJ_ENV/bin/python" -u ops/verify_env.py
+fi
+
 exec "$RJ_ENV/bin/python" -u ops/uniform_launch.py "$@"
