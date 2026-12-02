@@ -106,7 +106,11 @@ def holdout_clips(data, encoder_wm_loader, n_clips, seed):
     print(f"encoding {n_clips} DROID holdout clips (once; cached at {cache})", flush=True)
     E.ensure_metadata(data)
     wm = encoder_wm_loader()
-    clips, n_episodes = E.encode_clips(wm.encoder, data, n_clips, seed, "cuda")
+    # encode_clips does `data.rstrip("/")`, so it needs a str; the calibrate
+    # subcommand declares --holdout-data as type=Path and passes it straight
+    # through, which made `python -m experiments calibrate` fail immediately
+    # with AttributeError on any invocation. Coerce at the boundary.
+    clips, n_episodes = E.encode_clips(wm.encoder, str(data), n_clips, seed, "cuda")
     torch.save({"clips": clips, "n_episodes": n_episodes}, cache)
     del wm
     gc.collect()
