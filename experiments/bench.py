@@ -31,17 +31,20 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def parse_variant(v, quant_modes):
     quant, _, attn = v.partition("+")
-    if quant not in quant_modes or attn not in ("", "sage"):
-        raise ValueError(f"bad variant {v!r}: use <quant>[+sage] with quant in {quant_modes}")
-    return quant, attn == "sage"
+    if quant not in quant_modes or attn not in ("", "sage", "math"):
+        raise ValueError(f"bad variant {v!r}: use <quant>[+sage|+math] with quant in {quant_modes}")
+    return quant, attn
 
 
-def load(model_dir, weights, quant, sage, smooth_alpha, calib_stats, encoder=False):
+def load(model_dir, weights, quant, attn, smooth_alpha, calib_stats, encoder=False):
     """Load on CPU, apply the variant there, then move to the GPU (large predictors do not fit on it in fp32)."""
     from app.robo_jepa.world_model import WorldModel
-    from . import sage_attn
+    from . import math_attn, sage_attn
     from .quant import apply_variant
-    sage_attn.apply() if sage else sage_attn.remove()
+    # The two attention patches target the same function, so they are exclusive.
+    attn = "sage" if attn is True else ("" if attn is False else attn)
+    sage_attn.apply() if attn == "sage" else sage_attn.remove()
+    math_attn.apply() if attn == "math" else math_attn.remove()
     wm = WorldModel.load_pretrained(str(model_dir), weights_filename=weights, load_decoder=False,
                                     load_encoder=encoder, device="cpu")
     wm.eval()
@@ -187,13 +190,13 @@ def bench(a, steps, quant_modes):
                          f"calibrate --model-size {a.model_size}, or pass --calib-stats")
     clips = None
     if a.holdout:
-        clips = holdout_clips(a.holdout_data, lambda: load(model_dir, weights, "none", False, None, None, True)[0],
+        clips = holdout_clips(a.holdout_data, lambda: load(model_dir, weights, "none", "", None, None, True)[0],
                               a.n_clips, a.clip_seed)
     rows = []
-    for name, (quant, sage) in zip(a.variants, variants):
+    for name, (quant, attn) in zip(a.variants, variants):
         print(f"== {name}", flush=True)
-        wm, info = load(model_dir, weights, quant, sage, a.smooth_alpha, calib)
-        r = {"variant": name, "quant": quant, "attn": "sage" if sage else "sdpa",
+        wm, info = load(model_dir, weights, quant, attn, a.smooth_alpha, calib)
+        r = {"variant": name, "quant": quant, "attn": attn or "sdpa",
              "predictor_mb": model_size_bytes(wm.transition_model) / 2**20, **info}
         r.update(speed(wm, a.batch_size, a.horizon, a.ctx_frames, a.iters))
         if clips is not None:
