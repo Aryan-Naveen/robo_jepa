@@ -17,14 +17,21 @@
 # installed code is identical; only the transport differs, and the commit is
 # pinned either way.
 #
-# It also drops one pin that cannot install on this cluster:
+# It also drops two pins that cannot install on this cluster, for one reason:
 #   rerun-sdk==0.22.1 ships ONLY manylinux_2_31 wheels and no sdist, while
-#   Engaging runs glibc 2.28, so pip reports "no matching distribution" and the
-#   lowest installable version is 0.23.4. The pin is not stale upstream - the
-#   release exists and is not yanked - it is simply not portable to this glibc.
-#   rerun-sdk is a visualization logger and nothing in the repo imports it
-#   (`grep -rn "import rerun"` returns nothing), so it is dropped rather than
-#   bumped, which keeps every remaining version identical to the canonical file.
+#   Engaging runs glibc 2.28, so the lowest installable version here is 0.23.4.
+#   The pin is not stale upstream - the release exists and is not yanked - it is
+#   simply not portable to this glibc, which is why it installs elsewhere.
+#   lerobot==0.3.3 then requires `rerun-sdk<0.23.0,>=0.21.0`, a range with no
+#   glibc-2.28-compatible member, so lerobot 0.3.3 is itself uninstallable here
+#   and dropping rerun-sdk alone does not help: pip just resolves the same
+#   constraint through lerobot and fails again.
+#   Neither package is imported anywhere in the repo. `import rerun` and
+#   `import lerobot` both return nothing; the 277 "LeRobot" mentions are
+#   documentation and dataset-format references, not uses of the library, and
+#   the AV1 LeRobot videos are decoded by decord2, which is unaffected. So both
+#   are dropped and every remaining version stays identical to the canonical
+#   file.
 #
 # Every other pin was pre-flighted against PyPI for existence and for
 # linux/x86_64 wheel compatibility with glibc 2.28; rerun-sdk was the only
@@ -62,6 +69,7 @@ GEN_YML="$LOGDIR/environment-cu128-local.${SLURM_JOB_ID:-manual}.yml"
 sed -e "s|robosuite @ git+https://github.com/ARISE-Initiative/robosuite@5ce6643f3092639d08f7b0f90ed1c6a84f50552c|robosuite @ file://$VENDOR/robosuite-src|" \
     -e "s|robocasa @ git+https://github.com/robocasa/robocasa@456174f62b89b8fca99eaaf33949c29fec9cfc2a|robocasa @ file://$VENDOR/robocasa-src|" \
     -e "/rerun-sdk==0.22.1/d" \
+    -e "/lerobot==0.3.3/d" \
     "$SRC_YML" > "$GEN_YML"
 
 echo "--- substitutions applied (must be 2) ---"
@@ -69,10 +77,12 @@ grep -nE "robosuite|robocasa" "$GEN_YML" || true
 if grep -q "git+https" "$GEN_YML"; then
   echo "ERROR: a git+https requirement survived the rewrite; aborting"; grep -n "git+https" "$GEN_YML"; exit 1
 fi
-if grep -q "rerun-sdk" "$GEN_YML"; then
-  echo "ERROR: rerun-sdk survived the drop; aborting"; exit 1
-fi
-echo "--- pin count: canonical $(grep -cE '^      - ' "$SRC_YML"), generated $(grep -cE '^      - ' "$GEN_YML") (expect one fewer) ---"
+for dropped in rerun-sdk lerobot; do
+  if grep -q "$dropped" "$GEN_YML"; then
+    echo "ERROR: $dropped survived the drop; aborting"; exit 1
+  fi
+done
+echo "--- pin count: canonical $(grep -cE '^      - ' "$SRC_YML"), generated $(grep -cE '^      - ' "$GEN_YML") (expect two fewer) ---"
 for d in robosuite-src robocasa-src; do
   [ -f "$VENDOR/$d/setup.py" ] || { echo "ERROR: $VENDOR/$d/setup.py missing"; exit 1; }
 done
