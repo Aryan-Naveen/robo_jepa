@@ -1,0 +1,137 @@
+% ============================================================================
+% Poster: Optimizing Planning Efficiency in RoboJEPA
+% 48 x 36 in landscape, three columns, white background. Compile with pdfLaTeX.
+%
+% Where things live
+%   numbers.tex            every value that is still PENDING, in one place
+%   sections/*.tex         one file per section (edit these, not main.tex)
+%   figures/*.pdf          figures; replace a file to update a figure
+%
+% Layout (edit in this file only)
+%   column 1: 1. Goal | 2. Pinpointing the bottleneck | A. / A1. Quantization (method)
+%   column 2: A1 results | A2. RoPE optimization | B. / B1. Speculative planning
+%   column 3: B2. Distillation | Iso-latency | Takeaways
+% Each column is scaled down automatically if its content is taller than
+% \colheight, so nothing can run off the page; if a column looks small,
+% it is too full: shorten its text or reduce a figure width in its section file.
+% ============================================================================
+\RequirePackage{fix-cm}
+\documentclass{article}
+\usepackage[paperwidth=48in,paperheight=36in,left=0.75in,right=0.75in,top=0.55in,bottom=0.5in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{tgheros}   % Helvetica-like sans serif
+\usepackage{tgcursor}  % Courier-like monospace
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{textcomp}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{adjustbox}
+\pagestyle{empty}
+
+% ---- title block: edit here -------------------------------------------------
+\newcommand{\postertitle}{Optimizing Planning Efficiency in RoboJEPA}
+\newcommand{\posterauthors}{Author names}          % TODO: fill in
+\newcommand{\posteraffiliation}{MIT / Liquid AI}   % TODO: confirm
+
+% ---- colours ----------------------------------------------------------------
+\definecolor{subgrey}{HTML}{3A3D42}      % sub-headings
+\definecolor{captiongrey}{HTML}{555A61}  % captions, notes, footer
+\definecolor{boxgrey}{HTML}{F3F4F6}      % code and callout background
+\definecolor{pendinggold}{HTML}{F2A600}  % PENDING tags
+\definecolor{pendingbg}{HTML}{FFF8E6}
+
+% ---- sizes ------------------------------------------------------------------
+\newlength{\colwidth}  \setlength{\colwidth}{14.9in}
+\newlength{\colheight} \setlength{\colheight}{30.2in}
+\newcommand{\bodyfont}{\fontsize{28}{34.5}\selectfont}
+\newcommand{\leadfont}{\fontsize{30}{37}\bfseries\selectfont}
+\newcommand{\smallfont}{\fontsize{23}{28}\selectfont}
+\newcommand{\tablefont}{\fontsize{23}{30}\selectfont}
+\newcommand{\codefont}{\fontsize{19}{24}\ttfamily\selectfont}
+\setlength{\tabcolsep}{0.18in}
+
+% ---- building blocks --------------------------------------------------------
+\newcommand{\columnsetup}{\raggedright\setlength{\parindent}{0pt}\setlength{\parskip}{0.1in}\bodyfont}
+\newcommand{\sectiongap}{\par\vspace{0.32in}}
+\newcommand{\postersection}[1]{{\fontsize{48}{56}\bfseries\selectfont #1\par}\vspace{0.04in}}
+\newcommand{\postersubsection}[1]{\par\vspace{0.1in}{\fontsize{38}{44}\bfseries\selectfont\color{subgrey}#1\par}}
+\newcommand{\lead}[1]{{\leadfont #1\par}}
+\newcommand{\figcaption}[1]{{\smallfont\color{captiongrey}#1\par}}
+% \posterfigure{width}{file name in figures/ without extension}
+\newcommand{\posterfigure}[2]{{\centering\includegraphics[width=#1]{figures/#2}\par}}
+% visible tag for values that have not landed yet
+\newcommand{\pending}{{\setlength{\fboxsep}{0.06in}\colorbox{pendinggold}{\bfseries PENDING}}}
+% \pendingbox{height}{what goes here}: a reserved slot for a figure
+\newcommand{\pendingbox}[2]{{\setlength{\fboxrule}{3pt}\setlength{\fboxsep}{0.2in}%
+  \fcolorbox{pendinggold}{pendingbg}{\begin{minipage}[c][#1][c]{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}%
+  \centering\pending\par\vspace{0.12in}{\bfseries #2\par}\end{minipage}}\par}}
+% grey box across the column (callout, code)
+\newenvironment{greybox}{\begin{lrbox}{\greyboxcontent}\begin{minipage}{\dimexpr\linewidth-0.4in\relax}\raggedright}%
+  {\end{minipage}\end{lrbox}{\setlength{\fboxsep}{0.2in}\colorbox{boxgrey}{\usebox{\greyboxcontent}}}\par}
+\newsavebox{\greyboxcontent}
+\setlist[itemize]{leftmargin=0.6in,labelsep=0.2in,itemsep=0.04in,parsep=0pt,topsep=0.02in,partopsep=0pt}
+\setlist[enumerate]{leftmargin=0.75in,labelsep=0.2in,itemsep=0.12in,parsep=0pt,topsep=0.02in,partopsep=0pt}
+
+% ---- pending values ---------------------------------------------------------
+\newif\ifAoneFigureReady
+\newif\ifFinalStackReady
+\input{numbers}
+
+\begin{document}
+\noindent
+% ---- title band: logos | title, authors, affiliation | venue logo ------------
+\begin{minipage}[c]{8in}\raggedright
+  \includegraphics[height=3.0in]{figures/logo_mit}\hspace{0.2in}%
+  \includegraphics[height=2.2in]{figures/logo_liquid}
+\end{minipage}\hfill
+\begin{minipage}[c]{30in}\centering
+  {\fontsize{84}{96}\bfseries\selectfont \postertitle\par}
+  \vspace{0.22in}
+  {\fontsize{40}{48}\bfseries\selectfont \posterauthors\par}
+  \vspace{0.06in}
+  {\fontsize{36}{44}\selectfont \posteraffiliation\par}
+\end{minipage}\hfill
+\begin{minipage}[c]{8in}\raggedleft
+  % Venue logo: put the file in figures/ and uncomment.
+  % \includegraphics[height=2.4in]{figures/logo_venue}
+  \mbox{}
+\end{minipage}
+\par\vspace{0.3in}
+\noindent
+% ---- column 1 ----------------------------------------------------------------
+\begin{adjustbox}{max totalheight=\colheight,valign=t}%
+\begin{minipage}[t]{\colwidth}\columnsetup
+\input{sections/goal}
+\sectiongap
+\input{sections/bottleneck}
+\sectiongap
+\input{sections/a1_quantization}
+\end{minipage}%
+\end{adjustbox}\hfill
+% ---- column 2 ----------------------------------------------------------------
+\begin{adjustbox}{max totalheight=\colheight,valign=t}%
+\begin{minipage}[t]{\colwidth}\columnsetup
+\input{sections/a1_quantization_results}
+\input{sections/a2_rope}
+\sectiongap
+\input{sections/b1_speculative}
+\end{minipage}%
+\end{adjustbox}\hfill
+% ---- column 3 ----------------------------------------------------------------
+\begin{adjustbox}{max totalheight=\colheight,valign=t}%
+\begin{minipage}[t]{\colwidth}\columnsetup
+\input{sections/b2_distillation}
+\sectiongap
+\input{sections/iso_latency}
+\sectiongap
+\input{sections/takeaways}
+\end{minipage}%
+\end{adjustbox}
+\par\vfill
+\noindent
+\input{sections/footer}
+\end{document}

@@ -1,0 +1,91 @@
+{
+ "source": "RTX 4090 grid, one invocation 18:32:33-19:22:15 EST on 2026-12-02, as reported by the 4090 session; files on that host: results/handoff/t4090/w8a8_grid/A_part1.json; tree 11d9a50, torch 2.7.1+cu128",
+ "setting": "1B, batch 16, 2 context frames, horizon 2, median of 20 rollouts; holdout L1 = mean rollout L1 over steps 1-9 on the 128 cached clips (seed 2026)",
+ "note": "In every +sage row 1920 of 16600 attention calls (11.6%) fell back to stock attention (masked calls); in the planner episodes the fallback count was 0. QuaRot online Hadamard: fast_hadamard_transform CUDA kernel, 16600 calls.",
+ "rows": [
+  {
+   "variant": "fp16",
+   "step_ms": 284.2,
+   "peak_mem_mb": 9232.8,
+   "predictor_mb": 1951.5,
+   "l1": 0.23153
+  },
+  {
+   "variant": "fp16+sage",
+   "step_ms": 275.49,
+   "peak_mem_mb": 9232.8,
+   "predictor_mb": 1951.5,
+   "l1": 0.231555
+  },
+  {
+   "variant": "w8a8_fused",
+   "step_ms": 234.73,
+   "peak_mem_mb": 8383.6,
+   "predictor_mb": 989.3,
+   "l1": 0.235667
+  },
+  {
+   "variant": "w8a8_fused+sage",
+   "step_ms": 226.01,
+   "peak_mem_mb": 8383.6,
+   "predictor_mb": 989.3,
+   "l1": 0.235714
+  },
+  {
+   "variant": "w8a8_smooth",
+   "step_ms": 234.79,
+   "peak_mem_mb": 8383.6,
+   "predictor_mb": 989.3,
+   "l1": 0.232706
+  },
+  {
+   "variant": "w8a8_smooth+sage",
+   "step_ms": 226.11,
+   "peak_mem_mb": 8383.6,
+   "predictor_mb": 989.3,
+   "l1": 0.232724
+  },
+  {
+   "variant": "w8a8_smoothboth",
+   "step_ms": 235.64,
+   "peak_mem_mb": 8384.5,
+   "predictor_mb": 990.3,
+   "l1": 0.232631
+  },
+  {
+   "variant": "w8a8_smoothboth+sage",
+   "step_ms": 226.67,
+   "peak_mem_mb": 8384.5,
+   "predictor_mb": 990.3,
+   "l1": 0.23265
+  },
+  {
+   "variant": "quarot_w8a8_fused_offline",
+   "step_ms": 234.63,
+   "peak_mem_mb": 8401.6,
+   "predictor_mb": 1007.3,
+   "l1": 0.232684
+  },
+  {
+   "variant": "quarot_w8a8_fused_offline+sage",
+   "step_ms": 225.83,
+   "peak_mem_mb": 8401.6,
+   "predictor_mb": 1007.3,
+   "l1": 0.232703
+  },
+  {
+   "variant": "quarot_w8a8_fused",
+   "step_ms": 246.08,
+   "peak_mem_mb": 8403.0,
+   "predictor_mb": 1008.3,
+   "l1": 0.232421
+  },
+  {
+   "variant": "quarot_w8a8_fused+sage",
+   "step_ms": 237.08,
+   "peak_mem_mb": 8403.0,
+   "predictor_mb": 1008.3,
+   "l1": 0.23244
+  }
+ ]
+}

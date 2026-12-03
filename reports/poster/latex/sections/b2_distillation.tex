@@ -1,0 +1,10 @@
+% B2. Distillation (continues section B from column 2)
+\postersubsection{B2. Distillation}
+\lead{A 22M adapted to the task plans better on its own than the released 1B in the long-horizon setting: 64\% reached against 52\%, with no 1B calls and 15 times less planning time (5.0\,s against 74\,s per decision).}
+\figcaption{Long-horizon setting: the same reach task around the toaster with a longer plan (5 steps ahead instead of 2, 12 decisions instead of 8, N = 128).}
+\posterfigure{10in}{plot_b2}
+\begin{itemize}
+  \item Released 22M: 38\%. Distilled from the 1B on the task: 64\% (five runs, 59 to 70\%). Released 1B: 52\%.
+  \item The teacher matters only when it is bad: a 300M teacher gives 64\%, a 50M teacher 18\%.
+  \item Real frames from the task with no teacher give 63\%: the gain comes from seeing the task, and distillation is one way to deliver it.
+\end{itemize}

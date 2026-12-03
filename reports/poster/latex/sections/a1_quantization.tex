@@ -1,0 +1,10 @@
+% A. Cheaper 1B calls / A1. Quantization (method). The results part is in a1_quantization_results.tex.
+\postersection{A. Cheaper 1B calls}
+\postersubsection{A1. Quantization}
+\lead{Running the linear layers in 8-bit (W8A8) makes a 1B call 17\% faster, 20\% with 8-bit attention, at +0.5\% prediction error.}
+\begin{itemize}
+  \item Rounding hurts when a few channels are much larger than the rest: SmoothQuant rescales them, QuaRot rotates them away.
+  \item Each fix is folded into the weights once (offline) or applied on every call (online). Online SmoothQuant is our variant.
+\end{itemize}
+\posterfigure{9.4in}{diagram_a1}
+\figcaption{Circles: fix folded into the weights. Diamonds: fix runs on every call (before the output linear: QuaRot only).}

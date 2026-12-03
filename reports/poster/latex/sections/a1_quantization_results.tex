@@ -1,0 +1,10 @@
+% A1. Quantization (results): figure slot, chosen recipe, hardware note.
+% The switch \AoneFigureReady and the text \chosenRecipe are set in numbers.tex.
+\postersubsection{A1. Quantization: results}
+\ifAoneFigureReady
+  \posterfigure{9in}{plot_a1}
+\else
+  \pendingbox{3.4in}{A1 figure: time per 1B call and prediction error for each W8A8 recipe,\\ with FlashAttention and SageAttention\\[0.08in] {\normalfont\smallfont RTX 4090, batch 16; prediction error on 128 held-out DROID clips}}
+\fi
+\textbf{Chosen recipe:} \chosenRecipe\par
+\figcaption{Not run on this hardware: 4-bit weights or activations (PyTorch's only integer matrix product on the GPU is 8-bit, so a 4-bit model would run at the W8A8 speed), and FlashAttention-3 in FP8 (needs an H100 or H200).}

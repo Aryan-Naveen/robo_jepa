@@ -1,0 +1,18 @@
+\par\vspace{0.1in}
+% Code snippet: two columns (code, comment) so the comments line up. \cind is one indent level.
+\newcommand{\cind}{\phantom{xxxx}}
+\begin{greybox}
+  {\codefont
+  \begin{tabular}{@{}l@{\hspace{0.35in}}l@{}}
+    \multicolumn{2}{@{}l@{}}{\color{captiongrey}\# Before: in every layer, on every step} \\
+    for axis in (time, height, width, view):    & \# four rotations \\
+    \cind sin, cos = tables(positions(axis))     & \# rebuilt on every call \\
+    \cind q[axis] = rotate(q[axis], sin, cos)    & \\
+    \cind k[axis] = rotate(k[axis], sin, cos)    & \# every cached key, again \\[0.08in]
+    \multicolumn{2}{@{}l@{}}{\color{captiongrey}\# After} \\
+    plan = cached\_tables(layout)                & \# 1. built once, reused \\
+    q = rotate(q, plan.q)                        & \# 2. one fused rotation \\
+    k\_new = rotate(k\_new, plan.k\_new)         & \# 3. only the new frame's keys \\
+    cache.append(k\_new)                         & \# \phantom{3. }keys are stored rotated \\
+  \end{tabular}\par}
+\end{greybox}

@@ -1,0 +1,272 @@
+{
+ "source": "RTX 4090 host, results/handoff/t4090/, timing list steps 1 and 3, 2 Dec 2026; one episode each, seed 10, N = 64, fp16 + SageAttention, GPU otherwise idle; reported by the 4090 session",
+ "unit": "seconds of planning per decision (mean over 8 decisions); calls x mean ms per predictor",
+ "episodes": {
+  "1b_n0064": {
+   "s_per_decision": 4.659,
+   "total_s": 37.27,
+   "target_calls": 143,
+   "target_ms": 263.0,
+   "final_cm": 2.7687,
+   "peak_gib": 9.85
+  },
+  "22m_1b_n0064": {
+   "s_per_decision": 1.495,
+   "total_s": 11.96,
+   "target_calls": 41,
+   "target_ms": 240.0,
+   "draft_calls": 143,
+   "draft_ms": 16.9,
+   "final_cm": 2.3429,
+   "peak_gib": 11.18
+  },
+  "22m_n0064": {
+   "s_per_decision": 0.313,
+   "total_s": 2.51,
+   "target_calls": 143,
+   "target_ms": 16.8,
+   "final_cm": 3.6619,
+   "peak_gib": 7.69
+  },
+  "50m_n0064": {
+   "s_per_decision": 0.512,
+   "total_s": 4.1,
+   "target_calls": 143,
+   "target_ms": 28.2,
+   "final_cm": 2.4298,
+   "peak_gib": 7.79
+  },
+  "50m_1b_n0064": {
+   "s_per_decision": 1.658,
+   "total_s": 13.26,
+   "target_calls": 41,
+   "target_ms": 240.0,
+   "draft_calls": 143,
+   "draft_ms": 25.9,
+   "final_cm": 1.2562,
+   "peak_gib": 12.09
+  },
+  "1bint8_n0064": {
+   "s_per_decision": 3.9,
+   "total_s": 31.2,
+   "target_calls": 143,
+   "target_ms": 224.4,
+   "final_cm": 1.6303,
+   "peak_gib": 8.9,
+   "quant": "w8a8_smooth"
+  },
+  "22m_1bint8_n0064": {
+   "s_per_decision": 1.357,
+   "total_s": 10.86,
+   "target_calls": 41,
+   "target_ms": 225.4,
+   "draft_calls": 143,
+   "draft_ms": 17.0,
+   "final_cm": 2.6299,
+   "peak_gib": 10.35,
+   "quant": "w8a8_smooth, draft fp16"
+  },
+  "1b_n0064_rope_fused": {
+   "s_per_decision": 4.429,
+   "total_s": 35.43,
+   "target_calls": 143,
+   "target_ms": 247.6,
+   "final_cm": 2.7687,
+   "peak_gib": 9.85,
+   "identical_to_reference": true
+  },
+  "1b_n0064_rope_keys": {
+   "s_per_decision": 4.301,
+   "total_s": 34.41,
+   "target_calls": 143,
+   "target_ms": 240.3,
+   "final_cm": 2.768661,
+   "peak_gib": 9.85,
+   "identical_to_reference": true
+  },
+  "22m_1b_n0064_rope_fused": {
+   "s_per_decision": 1.351,
+   "total_s": 10.81,
+   "target_calls": 41,
+   "target_ms": 221.2,
+   "draft_calls": 143,
+   "draft_ms": 12.1,
+   "final_cm": 2.342893,
+   "peak_gib": 11.18,
+   "identical_to_reference": true
+  },
+  "22m_1b_n0064_rope_keys": {
+   "s_per_decision": 1.305,
+   "total_s": 10.44,
+   "target_calls": 41,
+   "target_ms": 217.4,
+   "draft_calls": 143,
+   "draft_ms": 11.3,
+   "final_cm": 2.342893,
+   "peak_gib": 11.19,
+   "identical_to_reference": true
+  },
+  "22m_n0128": {
+   "s_per_decision": 0.605,
+   "total_s": 4.84,
+   "target_calls": 279,
+   "target_ms": 16.6,
+   "final_cm": 2.5002,
+   "peak_gib": 7.69
+  },
+  "50m_n0128": {
+   "s_per_decision": 0.924,
+   "total_s": 7.39,
+   "target_calls": 279,
+   "target_ms": 25.6,
+   "final_cm": 1.6108,
+   "peak_gib": 7.79
+  },
+  "50m_1b_n0128": {
+   "s_per_decision": 3.261,
+   "total_s": 26.09,
+   "target_calls": 75,
+   "target_ms": 254.1,
+   "draft_calls": 279,
+   "draft_ms": 25.5,
+   "final_cm": 5.1712,
+   "peak_gib": 12.09
+  },
+  "1bint8_n0064_rope_keys": {
+   "s_per_decision": 3.536,
+   "total_s": 28.29,
+   "target_calls": 143,
+   "target_ms": 201.1,
+   "final_cm": 1.630334,
+   "peak_gib": 8.91,
+   "quant": "w8a8_smooth",
+   "identical_to_reference": true,
+   "reference": "1bint8_n0064"
+  },
+  "22m_1bint8_n0064_rope_keys": {
+   "s_per_decision": 1.16,
+   "total_s": 9.28,
+   "target_calls": 41,
+   "target_ms": 198.5,
+   "draft_calls": 143,
+   "draft_ms": 11.2,
+   "final_cm": 2.629868,
+   "peak_gib": 10.36,
+   "quant": "w8a8_smooth, draft fp16",
+   "identical_to_reference": true,
+   "reference": "22m_1bint8_n0064"
+  },
+  "1b_n0048": {
+   "s_per_decision": 3.506,
+   "total_s": 28.05,
+   "target_calls": 109,
+   "target_ms": 260.7,
+   "final_cm": 2.5268,
+   "peak_gib": 9.84
+  },
+  "22m_n0064_rope_keys": {
+   "s_per_decision": 0.223,
+   "total_s": 1.78,
+   "target_calls": 143,
+   "target_ms": 11.4,
+   "final_cm": 3.661948,
+   "peak_gib": 7.69,
+   "identical_to_reference": true,
+   "reference": "22m_n0064"
+  },
+  "1b_n0012": {
+   "s_per_decision": 0.846,
+   "total_s": 6.77,
+   "target_calls": 41,
+   "target_ms": 176.5,
+   "final_cm": 2.0688,
+   "peak_gib": 9.84
+  },
+  "1bquarot_n0064": {
+   "s_per_decision": 4.105,
+   "total_s": 32.84,
+   "target_calls": 143,
+   "target_ms": 235.7,
+   "final_cm": 3.4866,
+   "peak_gib": 8.92,
+   "quant": "quarot_w8a8_fused",
+   "hadamard": "fast_hadamard_transform CUDA kernel (one call)",
+   "tree": "11d9a50"
+  },
+  "1bquarot_n0064_rope_keys": {
+   "s_per_decision": 3.747,
+   "total_s": 29.98,
+   "target_calls": 143,
+   "target_ms": 213.4,
+   "final_cm": 3.486573,
+   "peak_gib": 8.93,
+   "quant": "quarot_w8a8_fused",
+   "identical_to_reference": true,
+   "reference": "1bquarot_n0064",
+   "tree": "11d9a50"
+  },
+  "22m_1bquarot_n0064": {
+   "s_per_decision": 1.42,
+   "total_s": 11.36,
+   "target_calls": 41,
+   "target_ms": 240.3,
+   "draft_calls": 143,
+   "draft_ms": 16.7,
+   "final_cm": 2.1855,
+   "peak_gib": 10.37,
+   "quant": "quarot_w8a8_fused, draft fp16",
+   "tree": "11d9a50"
+  },
+  "22m_1bquarot_n0064_rope_keys": {
+   "s_per_decision": 1.228,
+   "total_s": 9.83,
+   "target_calls": 41,
+   "target_ms": 214.4,
+   "draft_calls": 143,
+   "draft_ms": 11.0,
+   "final_cm": 2.185512,
+   "peak_gib": 10.38,
+   "quant": "quarot_w8a8_fused, draft fp16",
+   "identical_to_reference": true,
+   "reference": "22m_1bquarot_n0064",
+   "tree": "11d9a50"
+  }
+ },
+ "long_horizon": {
+  "setting": "legacy preset, toaster, horizon 5, 12 decisions, CEM 5 then 3, N = 128, seed 0, fp16, stock attention",
+  "hard_22m_n0128": {
+   "s_per_decision": 4.971,
+   "total_s": 59.65,
+   "target_calls": 2571,
+   "target_ms": 22.7,
+   "final_cm": 0.6004,
+   "peak_gib": 7.73
+  },
+  "hard_1b_n0128": {
+   "s_per_decision": 74.2,
+   "total_s": 890.4,
+   "target_calls": 2571,
+   "target_ms": 345.9,
+   "final_cm": 0.3281,
+   "peak_gib": 17.13
+  },
+  "hard_22m_n0128_rope_keys": {
+   "s_per_decision": 3.423,
+   "total_s": 41.08,
+   "target_calls": 2571,
+   "target_ms": 15.4,
+   "final_cm": 0.600375,
+   "peak_gib": 7.76,
+   "identical_to_reference": true
+  },
+  "hard_1b_n0128_rope_keys": {
+   "s_per_decision": 66.451,
+   "total_s": 797.41,
+   "target_calls": 2571,
+   "target_ms": 309.5,
+   "final_cm": 0.328104,
+   "peak_gib": 17.13,
+   "identical_to_reference": true
+  }
+ }
+}

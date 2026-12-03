@@ -1,0 +1,20 @@
+% 2. Pinpointing the bottleneck
+\postersection{2. Pinpointing the bottleneck}
+\lead{Success needs N = 64 candidates, that costs 4.7\,s per decision, and 96\% of it is the 1B predictor.}
+\vspace{0.05in}
+\begin{minipage}[t]{6.75in}\raggedright
+  \includegraphics[width=\linewidth,height=4.3in,keepaspectratio]{figures/plot1}\par
+  \vspace{0.06in}
+  \figcaption{Success plateaus at N = 64 (43 of 60 episodes); planning time keeps doubling.}
+\end{minipage}\hfill
+\begin{minipage}[t]{7.65in}\raggedright
+  \includegraphics[width=\linewidth,height=4.3in,keepaspectratio]{figures/plot2}\par
+  \vspace{0.06in}
+  \figcaption{Inside one predictor call: linear layers 47\%, norms and other 30\%, RoPE 17\%, attention 6\%.}
+\end{minipage}
+\par\vspace{0.1in}
+\begin{greybox}
+  {\leadfont Planning time $\approx$ 1B calls \texttimes{} time per call\par}
+  \vspace{0.04in}
+  {\bodyfont \textbf{A} shrinks the time per call. \textbf{B} shrinks the number of calls.\par}
+\end{greybox}
