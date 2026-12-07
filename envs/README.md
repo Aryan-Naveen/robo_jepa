@@ -1,7 +1,8 @@
 # Running on the AMD cluster (MI325X, ROCm)
 
 The repo's instructions assume an NVIDIA GPU with CUDA wheels and a GPU EGL driver. These files run the handoff's
-experiments (`handoff.md`) on the Liquid AMD cluster (Slurm, `gpuworker` partition, AMD Instinct MI325X).
+experiments (`handoff.md`) on a Slurm cluster of AMD Instinct MI325X GPUs. Paths assume the checkout is
+`~/robo_jepa_main`.
 
 ```bash
 source envs/amd_env.sh                      # venv, software GL, caches; cd to the repo root
@@ -29,11 +30,13 @@ python -m experiments.studies.nstar outputs/e1 outputs/e1r
 
 ## Slurm
 
-- Every job needs `--wckey=v1/<l1>/<l2>/<l3>`; the wrappers use `v1/model_development/ablation_and_research/general`.
+- Site options go in `envs/local.sh`, which is not tracked and which `envs/amd_env.sh` sources: for example
+  `export SBATCH_WCKEY=<key>` where Slurm requires a wckey, or `export SBATCH_PARTITION=<name>`. `sbatch` reads
+  these variables, so source `envs/amd_env.sh` in the shell that submits.
 - `envs/job.sh` is a one-GPU job, `envs/job_cpu.sh` a CPU-only one.
-- GPU allocations: the default account (`academic`, QOS `normal`) runs 16 of my jobs at once; `--account=burst
-  --qos=burst` allows 48 more at lower cluster priority; `--qos=interactive` is 4 GPUs at the highest priority,
-  counted inside the academic 16 (a full academic allocation makes an interactive job wait for a slot).
+- Accounts: `envs/submit.sh` puts the first `ACAD` (default 8) jobs in the default account (`academic`) and the
+  rest in a lower-priority one (`--account=burst --qos=burst`); `SBATCH_EXTRA="<options>"` overrides. Rename these
+  for another cluster.
 - Nodes are shared, so `envs/run_episode.sh` probes for a free simulator/planner port pair at job start.
 
 ## Running the handoff's experiments

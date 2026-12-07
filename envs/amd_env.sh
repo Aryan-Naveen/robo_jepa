@@ -12,6 +12,8 @@ export TRITON_CACHE_DIR="${TRITON_CACHE_DIR:-/tmp/triton_cache_$USER}"
 export MIOPEN_USER_DB_PATH="${MIOPEN_USER_DB_PATH:-/tmp/miopen_$USER}" MIOPEN_CUSTOM_CACHE_DIR="${MIOPEN_CUSTOM_CACHE_DIR:-/tmp/miopen_$USER}"
 mkdir -p "$TRITON_CACHE_DIR" "$MIOPEN_USER_DB_PATH"
 cd "$RJ_ROOT"
+# Site settings that stay out of the repo, e.g. `export SBATCH_WCKEY=...` where Slurm requires a wckey (untracked)
+[ -f "$RJ_ROOT/envs/local.sh" ] && source "$RJ_ROOT/envs/local.sh"
 # Encoder architecture from a local clone of facebookresearch/vjepa2 (parallel jobs would otherwise each hit GitHub)
 [ -d "$HOME/.local/opt/vjepa2" ] && export VJEPA2_HUB_REPO="$HOME/.local/opt/vjepa2"
 # Without this Mesa lists the node's 8 MI325X DRM devices first (no radeonsi driver here) and EGL init fails;

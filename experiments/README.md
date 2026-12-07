@@ -200,6 +200,51 @@ int8 QKᵀ after subtracting K's per-channel mean, fp16 PV. It combines with any
   | 100M L1 | – | +0.005% | +0.16% | +0.17% |
   | 1B L1 | – | +0.009% | +0.52% | +0.53% |
 
+### Outlier fixes on the int8 kernel: diagonal or Hadamard, offline or online
+
+W8A8 loses accuracy because a few activation channels are much larger than the rest. Each fix rewrites a linear as
+y = W x = (W T⁻¹)(T x), so the int8 rounding sees T x; in exact arithmetic the function is unchanged
+(`experiments/tests/test_e3_quarot.py`, `test_e3_w8a8_grid.py`).
+
+- **Diagonal** (SmoothQuant; `experiments/smoothquant.py`): T = diag(s)⁻¹.
+- **Hadamard** (QuaRot, Ashkboos et al., NeurIPS 2024; `experiments/quarot.py`): T = a randomised Hadamard rotation.
+- **Offline**: T is folded into the weights and the op in front of the linear once, at load. No run-time cost.
+- **Online**: T runs as a step at run time where nothing can be folded: the input of `mlp.fc2` (after the GELU) and,
+  for Hadamard, a mix across heads on the attention output.
+
+| transform | applied | `--quant` | 1B step, with `--attn sage` | rollout L1 vs fp16 |
+|---|---|---|---|---|
+| none | – | `w8a8_fused` | 226 ms (−20.5%) | +1.81% |
+| diagonal | offline | `w8a8_smooth` | 226 ms (−20.4%) | +0.52% |
+| diagonal | online | `w8a8_smoothon` | 226 ms (−20.3%) | +1.78% |
+| diagonal | both | `w8a8_smoothboth` | 227 ms (−20.2%) | +0.48% |
+| Hadamard | offline | `quarot_w8a8_fused_offline` | 226 ms (−20.5%) | +0.51% |
+| Hadamard | online | `quarot_w8a8_fused_online` | 237 ms (−16.6%) | +1.71% |
+| Hadamard | both | `quarot_w8a8_fused` | 237 ms (−16.6%) | +0.39% |
+| diagonal both, then Hadamard offline | | `quarot_w8a8_smoothboth_fused_offline` | 226 ms (−20.4%) | +0.46% |
+
+RTX 4090, 1B, batch 16, 2 context frames, horizon 2; fp16 with stock attention is 284 ms; L1 on 128 DROID holdout
+clips. Source: `reports/poster/a1_grid_4090_20261202.json`. The poster's recipe is `quarot_w8a8_fused` with
+`--attn sage`.
+
+- **Run.** `python -m experiments run ... --quant quarot_w8a8_fused --attn sage`, or the same names as `bench`
+  variants (`quarot_w8a8_fused+sage`). The diagonal variants read the calibration stats of `w8a8_smooth`.
+- **Run-time Hadamard.** Uses the CUDA kernel of `fast_hadamard_transform`
+  (github.com/Dao-AILab/fast-hadamard-transform) where it is installed, else a half-precision GEMM. `bench` records
+  which one ran (`hadamard_used`); `RJ_HADAMARD=tensor` forces the fallback.
+- **Simulated variants.** `quarot_fp` (rotations only), `quarot_w8a8`, `quarot_w8a4`, `quarot_w4a4`, the `_kv<bits>`
+  variants with a quantized KV cache, and `w8a4_fake`, `w4a8_fake`, `w4a4_fake` with their `_smooth` forms imitate
+  the rounding in floating point. They give an error, never a speed or memory number: nothing narrower than W8A8
+  has a kernel here.
+- **Missing kernels.** `experiments/kernels.py` probes each variant's kernel on the device before loading a model. A
+  variant that cannot run stops the run (`bench` writes its row as unavailable); none is replaced by another kernel
+  silently. Each trial records what ran in `kernels.json`.
+- **Diagnostics.** `python -m experiments.online_cost` times each run-time step of a variant by knocking it out;
+  `python -m experiments.profile_ops` times every operation of a predictor call; `python -m experiments.distributions`
+  and `plot_distributions` show the tensors a quantizer sees before and after each transform;
+  `python -m experiments.quarot_check` checks that the rotations alone leave a released checkpoint's outputs
+  unchanged. `envs/e3_w8a8_grid.sh` holds the commands of the table above.
+
 ### Speed, memory and error without the simulator (`bench`)
 
 `python -m experiments bench --model-size <size> --variants fp16 w8a8_smooth w8a8_smooth+sage [--holdout]`
@@ -207,6 +252,29 @@ int8 QKᵀ after subtracting K's per-channel mean, fp16 PV. It combines with any
 horizon 5, the GPU-state step. It reports ms per step, peak memory and KV-cache size. `--holdout` adds the DROID
 holdout rollout L1 (scripts/evals/eval_droid_holdout.py, 1024 clips). Steps and expected numbers:
 [QUANTIZATION.md](../QUANTIZATION.md).
+
+## RoPE fast path (`RJ_ROPE`)
+
+The reference `RoPEAttention.forward` rebuilds the token positions and the sine and cosine tables on every call.
+The environment variable `RJ_ROPE` selects a faster path with the same output bit for bit
+(`app/robo_jepa/robo_jepa/models/utils/modules.py`):
+
+| `RJ_ROPE` | what it does |
+|---|---|
+| unset or `off` | the reference path |
+| `tables` | positions and tables built once per token layout |
+| `fused` | `tables`, and one rotation in place of four |
+| `keys` | `fused`, and keys enter the KV cache already rotated |
+
+```bash
+RJ_ROPE=keys python -m experiments run --preset full --model-size 1b --samples 64 --output results/rope/n0064
+```
+
+- **Saving** (RTX 4090, planning time per decision, N = 64, `keys`): 1B alone 4.66 → 4.30 s, 22M alone
+  0.31 → 0.22 s, 22M + 1B 1.50 → 1.31 s (`reports/poster/timing_4090_20261202.json`).
+- **Identity.** `experiments/tests/test_rope_cache.py` (set `RJ_ROPE_TEST_DEVICE=cuda` to run it under fp16
+  autocast on a GPU), and `python -m experiments.rope_check dump` then `compare`, which checks saved rollouts of the
+  released checkpoints with `torch.equal`. `hardware.json` records the mode of every trial.
 
 ## Faster evaluation without faster forward passes
 
@@ -268,7 +336,57 @@ CEM draws its candidates exactly as `mpc_utils.cem` does; the draft gets its own
 planner's warm-up steps. With `--rescore` ≥ `--samples` it matches the stock planner exactly. `--rescore-late M2
 --late-from i` re-scores M2 from CEM iteration i on. Draft forwards are recorded as module `draft` in
 `efficiency.json`/`summary.json`; planning time per decision includes them. The draft gets the target's `--quant`
-variant (SmoothQuant with its own `experiments/calib/droid_<draft>.pt`) and `--attn`.
+variant (SmoothQuant with its own `experiments/calib/droid_<draft>.pt`) and `--attn`; `--cascade-draft-quant` gives it
+its own.
+
+### Distilling a better drafter (`experiments/distill.py`)
+
+The drafter's only job is to rank a CEM iteration's candidates like the target, so it is trained on the planner's
+own queries.
+
+```bash
+# 1. record the target-only planner: every decision's context, candidates and rewards -> <trial>/contexts.pt
+python -m experiments run --model-size 1b --samples 64 --save-contexts --output outputs/ctx/train_Toaster
+# 2. train a 22M student (starts from the released 22M; the 1B teacher runs in the loop)
+python -m experiments.distill train --data outputs/ctx/train_* --val outputs/ctx/val_* --out outputs/distill/x
+# 3. how often the target's elites are inside the drafter's top M, against the released drafters
+python -m experiments.distill agree --data outputs/ctx/eval_* --drafts 22m 100m 22m=outputs/distill/x/checkpoint_best
+# 4. plan with it
+python -m experiments run --model-size 1b --samples 64 --cascade-draft 22m --rescore 16 \
+    --cascade-draft-checkpoint outputs/distill/x/checkpoint_best --output results/distilled_22m_1b/n0064
+```
+
+- `train --target real` fits the frames the simulator showed instead of the teacher's predictions (fine-tuning on
+  the task, no teacher); `--teacher`, `--teacher-checkpoint` and `--init` pick other teachers and starting points.
+- `python -m experiments.distill check` verifies that a saved context restores and that the training path computes
+  the planner's KV-cached rollout.
+- `train` writes `<out>/checkpoint` (latest) and `<out>/checkpoint_best` (chosen on the validation groups by
+  `--select`), each a directory with `config.json` and `world_model.pth.tar`. To plan with the drafter alone, link
+  the encoder into it as `encoder.pth.tar` and pass `run --model-size 22m --checkpoint-dir <dir>`
+  (`envs/hard_arms.sh` does both).
+- Design, runs and results: `reports/distill_20261202/plan.md` and `reports/mi325x_20261202/README.md`.
+
+### All three together
+
+The poster's final planner: a distilled 22M drafter in fp16 scores all 64 candidates, the 8-bit 1B re-scores the
+best 16, and both use the RoPE fast path.
+
+```bash
+RJ_ROPE=keys python -m experiments run --model-size 1b --samples 64 --quant quarot_w8a8_fused --attn sage \
+    --cascade-draft 22m --cascade-draft-checkpoint <distilled 22M dir> --cascade-draft-quant fp16 --rescore 16 \
+    --output results/final_stack/n0064
+```
+
+## Comparing planners from result files (`experiments/studies/`)
+
+- `python -m experiments.studies.nstar <sweep dir> ...`: outcome and planning time against the sample size N.
+- `python -m experiments.studies.compare "label=<glob of run dirs>" ...`: planners paired on the same episodes, with
+  a bootstrap interval; the first is the reference.
+- `python -m experiments.studies.iso --alone <glob> --cascade <glob>`: the sample size at which the target alone
+  plans in the time a cascade takes.
+- `python experiments/studies/module_profile.py <run dir> ...`: calls and seconds per module.
+
+Running on an AMD (ROCm) Slurm cluster: [envs/README.md](../envs/README.md).
 
 ## Execution and resume behavior
 

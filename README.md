@@ -129,9 +129,11 @@ A failed trial is recorded in `failure.json` and the run continues. Repeat the s
 | `--success-distance` | Reach tasks: success if the final distance to the goal is at most this (m) | `0.05` |
 | `--success-reference` | Reach tasks: measure distance to the goal-image pose (`goal_pose`) or the env's sampled target (`target`) | `goal_pose` |
 | `--no-fast-planner` | Keep the stock planner's per-batch `gc.collect()` and GPU->CPU state copy | fast planner on |
-| `--quant` | Predictor variant: `none` (stock), `fp16`, `w8a16`, `w8a8`, `w8a8_fused` (fast int8), `w8a8_smooth` (SmoothQuant + fast int8; `--smooth-alpha`, `--calib-stats`), `w8a8_fake`; see [quantized predictor](experiments/README.md#quantized-predictor-variants) | `fp16` for ObstacleReach; `none` otherwise |
+| `--quant` | Predictor variant: `none` (stock), `fp16`, `w8a16`, `w8a8`, `w8a8_fused` (fast int8), `w8a8_smooth` (SmoothQuant + fast int8; `--smooth-alpha`, `--calib-stats`), `quarot_w8a8_fused` (Hadamard rotations + fast int8), `w8a8_fake`; see [quantized predictor](experiments/README.md#quantized-predictor-variants) and its [outlier fixes](experiments/README.md#outlier-fixes-on-the-int8-kernel-diagonal-or-hadamard-offline-or-online) | `fp16` for ObstacleReach; `none` otherwise |
 | `--attn` | Predictor attention: `sdpa` (stock) or `sage` (8-bit SageAttention, needs `pip install --no-deps sageattention==1.0.6`); see [8-bit attention](experiments/README.md#8-bit-attention---attn-sage) | `sage` for ObstacleReach; `sdpa` otherwise |
 | `--cascade-draft`, `--rescore` | CEM candidate cascade: a smaller model (e.g. `100m`) scores all candidates and the `--model-size` target re-scores only its top `--rescore`; see [draft model](experiments/README.md#draft-model-speculative-decoding-and-cem-cascade-cascade-no-simulator) | off, 16 |
+| `--cascade-draft-checkpoint`, `--cascade-draft-quant` | Cascade: load the drafter from a checkpoint directory, e.g. a distilled 22M, and give it its own `--quant` variant; see [distilling a better drafter](experiments/README.md#distilling-a-better-drafter-experimentsdistillpy) | released drafter, the target's variant |
+| `--save-contexts` | Target-only planner: save every decision's context, candidates and rewards to `<trial>/contexts.pt` (distillation data) | off |
 | `--obstacle-class` | ObstacleReach obstacle fixture, e.g. `Toaster` for shorter paths; see [fast ObstacleReach benchmark](experiments/README.md#fast-obstaclereach-benchmark) | `CoffeeMachine` |
 | `--maxnorm` / `--robot-init-std` | CEM per-step translation bound and initial std (m) | ObstacleReach: `0.12` / `0.07`; otherwise `0.3` / `0.3` |
 | `--view-weights` | Left (side) and wrist camera weights in CEM elite selection | ObstacleReach: `1 0`; otherwise `0.5 0.5` |
@@ -172,6 +174,8 @@ Success rate excludes trials that failed to execute, so check completed/requeste
 ## Reference and validation
 
 - [Experiment reference](experiments/README.md): task defaults, metric definitions, execution behavior, and previous results.
+- [RoPE fast path](experiments/README.md#rope-fast-path-rj_rope): `RJ_ROPE=keys` in the environment makes every predictor call faster with bit-identical output.
+- [MI325X results](reports/mi325x_20261202/README.md) and [poster figures](reports/poster/README.md): sample-size sweep, cascade, quantization, distillation and RoPE results, with the data behind each figure. [envs/README.md](envs/README.md) runs the repo on an AMD (ROCm) Slurm cluster.
 - [Preliminary report: 100M ObstacleReach ladder](reports/obstacle_reach_100m_n16-512/README.md): success and planning time for N = 16–512 candidates per CEM iteration, 10 seeds, plus 50M / 300M / 1B at N = 64.
 - [Historical ObstacleReach baseline](experiments/baselines/obstacle_band25_300m.json): the local 300M sample-budget ladder.
 - [Original repository](https://github.com/facebookresearch/robo_jepa): upstream research, checkpoints, and training documentation.
