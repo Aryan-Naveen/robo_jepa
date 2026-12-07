@@ -86,6 +86,55 @@
    "peak_mem_mb": 8403.0,
    "predictor_mb": 1008.3,
    "l1": 0.23244
+  },
+  {
+   "variant": "w8a8_smoothon",
+   "step_ms": 235.31,
+   "peak_mem_mb": 8384.5,
+   "predictor_mb": 990.3,
+   "l1": 0.235613,
+   "invocation": "B (19:23:00-19:52:31 EST; its own fp16 repeat: 284.15 ms, L1 0.231530)"
+  },
+  {
+   "variant": "w8a8_smoothon+sage",
+   "step_ms": 226.49,
+   "peak_mem_mb": 8384.5,
+   "predictor_mb": 990.3,
+   "l1": 0.235646,
+   "invocation": "B (19:23:00-19:52:31 EST; its own fp16 repeat: 284.15 ms, L1 0.231530)"
+  },
+  {
+   "variant": "quarot_w8a8_fused_online",
+   "step_ms": 245.64,
+   "peak_mem_mb": 8385.0,
+   "predictor_mb": 990.3,
+   "l1": 0.235467,
+   "invocation": "B (19:23:00-19:52:31 EST; its own fp16 repeat: 284.15 ms, L1 0.231530)"
+  },
+  {
+   "variant": "quarot_w8a8_fused_online+sage",
+   "step_ms": 237.09,
+   "peak_mem_mb": 8385.0,
+   "predictor_mb": 990.3,
+   "l1": 0.235488,
+   "invocation": "B (19:23:00-19:52:31 EST; its own fp16 repeat: 284.15 ms, L1 0.231530)"
+  },
+  {
+   "variant": "quarot_w8a8_smoothboth_fused_offline",
+   "step_ms": 235.07,
+   "peak_mem_mb": 8402.5,
+   "predictor_mb": 1008.3,
+   "l1": 0.232568,
+   "invocation": "B (19:23:00-19:52:31 EST; its own fp16 repeat: 284.15 ms, L1 0.231530)"
+  },
+  {
+   "variant": "quarot_w8a8_smoothboth_fused_offline+sage",
+   "step_ms": 226.09,
+   "peak_mem_mb": 8402.5,
+   "predictor_mb": 1008.3,
+   "l1": 0.232586,
+   "invocation": "B (19:23:00-19:52:31 EST; its own fp16 repeat: 284.15 ms, L1 0.231530)"
   }
- ]
+ ],
+ "note_extra": "Rows from invocation B are compared with the 4090 session's own fp16 repeat in its report; here they sit beside invocation A's fp16 (284.20 ms), which differs by 0.02%. Files on the 4090 host: results/handoff/t4090/w8a8_grid/B_part1.json."
 }

@@ -1,9 +1,10 @@
 """Poster final figure: episodes reached against planning time per decision on the RTX 4090.
 Line: fp16 1B alone at N = 12..64 (reached: MI325X; times: 4090 board 30-episode means, N = 48 from one episode).
 Points, all at N = 64 (reached: MI325X, 150 episodes; times: one 4090 episode each):
-  A     W8A8 1B + RoPE optimization (QuaRot once its outcome arm exists, else SmoothQuant; RoPE is step-identical)
-  B     distilled 22M + 1B (fp16, no RoPE optimization; time of the 22M + 1B episode, same architecture)
-  A + B distilled 22M + QuaRot W8A8 1B + RoPE optimization (time of the 22M + QuaRot 1B + keys episode)
+  Cheaper calls  W8A8 1B + RoPE optimization (QuaRot once its outcome arm exists, else SmoothQuant; RoPE is
+                 step-identical)
+  Fewer calls    distilled 22M + 1B (fp16, no RoPE optimization; time of the 22M + 1B episode, same architecture)
+  Both           distilled 22M + QuaRot W8A8 1B + RoPE optimization (time of the 22M + QuaRot 1B + keys episode)
 The gain at equal latency is the vertical gap between a point and the line.
   python reports/poster/plot_iso.py reports/poster/iso_outcomes.json reports/poster/board_4090_20261202.json \
       reports/poster/timing_4090_20261202.json reports/poster/plot_iso"""
@@ -27,14 +28,14 @@ cx, cy = [c[0] for c in curve], [c[1] for c in curve]
 QR = arms.get("W8A8 QuaRot 1B alone, N = 64", {})
 A = (("1bquarot_n0064_rope_keys", "W8A8 QuaRot 1B alone, N = 64") if QR.get("episodes") == 150 and "1bquarot_n0064_rope_keys" in t
      else ("1bint8_n0064_rope_keys", "W8A8 1B alone, N = 64"))
-points = [("Cheaper calls (Section 3)", A[0], A[1], BLUE, "s", (-10, 2), "right"),
-          ("Fewer calls (Section 4)", "22m_1b_n0064", "distilled 22M + 1B, N = 64", PINK, "o", (10, -4), "left"),
-          ("Both: final stack", "22m_1bquarot_n0064_rope_keys", "distilled 22M + W8A8 QuaRot 1B, N = 64", GOLD, "D", (-10, -4), "right")]
+points = [("Cheaper calls", A[0], A[1], BLUE, "s", (-10, 2), "right"),
+          ("Fewer calls", "22m_1b_n0064", "distilled 22M + 1B, N = 64", PINK, "o", (10, -4), "left"),
+          ("Both", "22m_1bquarot_n0064_rope_keys", "distilled 22M + W8A8 QuaRot 1B, N = 64", GOLD, "D", (-10, -4), "right")]
 print("A point uses:", A)
 
 plt.rcParams.update({"font.size": 19, "font.family": "DejaVu Sans", "axes.edgecolor": MUTED, "text.color": INK,
                      "axes.labelcolor": INK, "xtick.color": MUTED, "ytick.color": MUTED, "pdf.fonttype": 42})
-fig, ax = plt.subplots(figsize=(9.4, 6.4))
+fig, ax = plt.subplots(figsize=(11.0, 5.6))
 ax.grid(axis="y", color=GRID, linewidth=1); ax.set_axisbelow(True)
 for side in ("top", "right"): ax.spines[side].set_visible(False)
 ax.plot(cx, cy, color=SLATE, linewidth=3.5, marker="o", markersize=10, markeredgecolor="white", markeredgewidth=1.5, zorder=3)
@@ -50,7 +51,7 @@ for label, tk, ak, color, marker, off, ha in points:
     ax.annotate(f"+{y - base:.0f}", (x, (y + base) / 2), textcoords="offset points", xytext=off, ha=ha, va="center", fontsize=20)
     print(f"{label}: {x:.2f} s, {y:.1f}% vs line {base:.1f}% -> +{y - base:.1f} points")
 handles = [Line2D([], [], color=SLATE, linewidth=3.5, marker="o", markersize=10, markeredgecolor="white", label="1B alone, N = 12 to 64")]
-handles += [Line2D([], [], color=c, marker=m, markersize=14, linestyle="none", markeredgecolor="white", label=f"{l}, N = 64")
+handles += [Line2D([], [], color=c, marker=m, markersize=14, linestyle="none", markeredgecolor="white", label=l)
             for l, _, _, c, m, _, _ in points]
 ax.legend(handles=handles, loc="lower right", frameon=False, fontsize=17, handletextpad=0.6, borderaxespad=0.2)
 ax.set_xlim(0.6, 5.0); ax.set_ylim(28, 82)

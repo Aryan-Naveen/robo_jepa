@@ -12,7 +12,7 @@ levels = [("Original", "off", GREY), ("Cached tables", "tables", ORANGE), ("+ fu
           ("+ rotated keys", "keys", ORANGE)]
 plt.rcParams.update({"font.family": "DejaVu Sans", "text.color": INK, "pdf.fonttype": 42})
 fig, axes = plt.subplots(1, 2, figsize=(17, 3.9), gridspec_kw={"wspace": 0.04})   # side by side: full column width
-for ax, (model, title) in zip(axes, (("1b", "1B predictor"), ("22m", "22M predictor (the draft model)"))):
+for ax, (model, title) in zip(axes, (("1b", "1B predictor"), ("22m", "22M predictor (the drafter)"))):
     r = next(x for x in data["rows"] if (x["model"], x["shape"], x["batch"]) == (model, "2x2", 16))
     for i, (name, key, color) in enumerate(levels):
         y, v = len(levels) - 1 - i, r[key]
