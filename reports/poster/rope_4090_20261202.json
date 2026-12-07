@@ -1,0 +1,13 @@
+{"source": "RTX 4090 host, results/handoff/t4090/bench/<mode>/, step 2 of the timing list, 2 Dec 2026 16:21-16:34 EST; experiments bench --variants fp16 (stock attention), median of 20 rollouts, modes back to back; reported by the 4090 session",
+ "unit": "ms per predictor step",
+ "rows": [
+  {"model": "1b", "shape": "2x2", "batch": 1, "off": 82.54, "tables": 41.94, "fused": 32.67, "keys": 33.83},
+  {"model": "1b", "shape": "2x2", "batch": 4, "off": 81.88, "tables": 64.15, "fused": 60.32, "keys": 59.73},
+  {"model": "1b", "shape": "2x2", "batch": 16, "off": 283.68, "tables": 270.91, "fused": 270.66, "keys": 261.30},
+  {"model": "1b", "shape": "4x5", "batch": 1, "off": 82.38, "tables": 41.27, "fused": 32.74, "keys": 33.82},
+  {"model": "1b", "shape": "4x5", "batch": 4, "off": 89.29, "tables": 76.53, "fused": 72.67, "keys": 69.91},
+  {"model": "1b", "shape": "4x5", "batch": 16, "off": 342.21, "tables": 331.13, "fused": 338.75, "keys": 305.08},
+  {"model": "50m", "shape": "2x2", "batch": 16, "off": 27.72, "tables": 24.23, "fused": 24.01, "keys": 21.00},
+  {"model": "50m", "shape": "4x5", "batch": 16, "off": 40.75, "tables": 37.64, "fused": 38.91, "keys": 28.06},
+  {"model": "22m", "shape": "2x2", "batch": 16, "off": 16.92, "tables": 13.77, "fused": 13.30, "keys": 12.06},
+  {"model": "22m", "shape": "4x5", "batch": 16, "off": 23.21, "tables": 20.78, "fused": 21.82, "keys": 15.91}]}
