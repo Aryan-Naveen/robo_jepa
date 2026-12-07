@@ -34,6 +34,7 @@ import torch
 import torch.nn.functional as F
 
 STEPS = {"22m": "150k", "50m": "120k", "100m": "150k", "300m": "300k", "1b": "300k"}
+SELECT = ("elite_recall", "real_error")  # what a training run's best checkpoint is chosen by
 
 
 # ---------------------------------------------------------------- returns, losses, agreement (pure functions)
@@ -89,6 +90,57 @@ def groups(episodes):
     return out
 
 
+def real_groups(episodes, horizon=None):
+    """Ground-truth groups for the fine-tuning control (plan section 12): one per window of `horizon` executed actions
+    (default: the planner's rollout length). The single plan [1, H, A] is what the robot did after the decision's
+    context frame, as recorded in the following decisions' warm-up, and the target [1, H, V, h, w, C] the frames the
+    simulator then showed. No teacher is involved."""
+    out = []
+    for name, ep in episodes:
+        ds, h = ep["decisions"], horizon or ep["cem"]["rollout"]
+        for t in range(len(ds) - h):
+            steps = ds[t + 1:t + 1 + h]
+            for prev, d in zip(ds[t:t + h], steps):
+                if not d["warmup"] or not torch.equal(d["warmup"][-1]["features"], prev["features"]):
+                    raise ValueError(f"{name}: decision {d['decision']} does not start from the previous frame")
+            out.append({"episode": name, "decision": ds[t]["decision"], "iteration": 0, "context": ds[t],
+                        "goal": ep["goal"], "cem": ep["cem"],
+                        "plans": torch.cat([d["warmup"][-1]["action"] for d in steps], 1),
+                        "target": torch.cat([d["features"] for d in steps], 1)})
+    return out
+
+
+def real_error(windows, rollout, batch=16):
+    """Mean L1 between a model's rollout of executed windows (real_groups) and the frames the simulator showed, every
+    window weighted equally: the ground-truth training loss without gradient, used to validate a model fine-tuned on
+    real frames (plan section 13). `rollout(contexts, plans, action_repeat)` returns predicted frames, one row per
+    context; a call holds at most `batch` windows, all with the same number of warm-up steps."""
+    if not windows:
+        raise ValueError("no windows to measure the real-frame error on")
+    buckets = {}
+    for g in windows:
+        buckets.setdefault(len(g["context"]["warmup"]), []).append(g)
+    total = 0.0
+    for rows in buckets.values():
+        for i in range(0, len(rows), batch):
+            part = rows[i:i + batch]
+            pred = rollout([g["context"] for g in part], torch.cat([g["plans"] for g in part]),
+                           part[0]["cem"]["action_repeat"])
+            target = torch.cat([g["target"] for g in part]).to(pred.device)
+            total += float((pred.float() - target.float()).abs().flatten(1).mean(1).sum())
+    return total / len(windows)
+
+
+def improves(select, value, best):
+    """Whether a validation value is at least as good as the best so far under the checkpoint rule `select`: a higher
+    elite recall, or a lower real-frame error. A tie keeps the later checkpoint; the first value always improves."""
+    if select not in SELECT:
+        raise ValueError(f"unknown checkpoint rule {select!r}; choose from {SELECT}")
+    if best is None:
+        return True
+    return value >= best if select == "elite_recall" else value <= best
+
+
 def load_episodes(roots):
     """[(name, contexts)] for every <root>/**/contexts.pt (a run directory or a directory of them)."""
     paths = sorted(p for root in roots for p in Path(root).rglob("contexts.pt"))
@@ -138,17 +190,40 @@ def cached_rollout(model, context, plans, device="cuda", action_repeat=1, batch=
     return torch.cat(out)
 
 
+def context_batch(contexts, n=None):
+    """The history full_rollout starts from: one saved context repeated for n candidates, or a list of contexts, one
+    row each (all with the same number of warm-up steps). Returns frames [b, T, V, h, w, C], states [b, T, S] or
+    None, the warm-up actions (T - 1 tensors [b, 1, A]), embodiment ids [b, 1] and the view map [b, V]."""
+    rows = list(contexts) if isinstance(contexts, (list, tuple)) else [contexts]
+    if len({len(c["warmup"]) for c in rows}) != 1:
+        raise ValueError("contexts differ in their number of warm-up steps")
+
+    def cat(get):
+        return torch.cat([get(c) for c in rows])
+
+    frames = cat(lambda c: torch.cat([w["features"] for w in c["warmup"]] + [c["features"]], 1))
+    states = None if rows[0]["states"] is None else cat(
+        lambda c: torch.cat([w["states"] for w in c["warmup"]] + [c["states"]], 1))
+    actions = [cat(lambda c, i=i: c["warmup"][i]["action"]) for i in range(len(rows[0]["warmup"]))]
+    emb, view_map = cat(lambda c: c["embodiment_ids"]), cat(lambda c: c["view_map"])
+    if not isinstance(contexts, (list, tuple)):
+        def rep(x):
+            return x.repeat(n, *[1] * (x.dim() - 1))
+        frames, emb, view_map, actions = rep(frames), rep(emb), rep(view_map), [rep(a) for a in actions]
+        states = None if states is None else rep(states)
+    return frames, states, actions, emb, view_map
+
+
 def full_rollout(model, context, plans, device="cuda", action_repeat=1):
     """The same predictions by full forwards over the short history (the context's frames, then the model's own
-    predictions), mirroring WorldModel.step. Gradients flow when enabled: this is the training path."""
+    predictions), mirroring WorldModel.step. Gradients flow when enabled: this is the training path. `context` is
+    one saved context for all the plans, or a list with one context per plan."""
     from app.robo_jepa.embodiment_preprocessing import (get_action_preprocessor, get_state_preprocessor,
                                                         resolve_embodiment_name)
     from app.robo_jepa.world_model import compute_new_pose
     net, n = model.model, len(plans)
-    frames = [w["features"] for w in context["warmup"]] + [context["features"]]
-    states = [w["states"] for w in context["warmup"]] + [context["states"]]
-    emb = context["embodiment_ids"].to(device).repeat(n, 1)
-    view_map = context["view_map"].to(device).repeat(n, 1)
+    frames, states, warmup_actions, emb, view_map = context_batch(context, n)
+    emb, view_map = emb.to(device), view_map.to(device)
     emb_list = getattr(net, "embodiment_list", None)
     name = resolve_embodiment_name(emb, emb_list)
     pre_action, pre_state = get_action_preprocessor(name), get_state_preprocessor(name)
@@ -156,13 +231,13 @@ def full_rollout(model, context, plans, device="cuda", action_repeat=1):
     def action_tokens(a):
         return a if a.shape[-1] == net.action_dim else pre_action(a, net.action_dim)
 
-    feats = torch.cat(frames, 1).to(device).float().repeat(n, 1, 1, 1, 1, 1)
+    feats = frames.to(device).float()
     poses = None
-    if states[0] is not None:
-        poses = torch.cat(states, 1).to(device).float().repeat(n, 1, 1)
+    if states is not None:
+        poses = states.to(device).float()
         if poses.shape[-1] != net.state_dim:
             poses = pre_state(poses, net.state_dim)
-    actions = [action_tokens(w["action"].to(device).float()).repeat(n, 1, 1) for w in context["warmup"]]
+    actions = [action_tokens(a.to(device).float()) for a in warmup_actions]
     actions = torch.cat(actions, 1) if actions else torch.zeros((n, 0, net.action_dim), device=device)
     preds = []
     for h in range(plans.shape[1]):
@@ -184,13 +259,15 @@ def full_rollout(model, context, plans, device="cuda", action_repeat=1):
 
 def group_agreement(model, group_list, n, m, k, device="cuda", teachers=None):
     """Mean agreement of `model` (planner path) with the target's saved rewards over groups; each group's first n
-    candidates are used (they are independent draws from that iteration's proposal)."""
+    candidates are used (they are independent draws from that iteration's proposal). A group with a `reference`
+    (returns [n] of another teacher for those candidates) is ranked against that instead."""
     rows = []
     for g in group_list:
         plans, cem = g["plans"][:n], g["cem"]
         preds = cached_rollout(model, g["context"], plans, device, cem["action_repeat"])
         student = returns(rewards(preds, g["goal"], cem["stage_cost_weight"]), cem["view_weights"]).cpu()
-        teacher = returns(g["rewards"][:n], cem["view_weights"])
+        teacher = (g["reference"][:n] if g.get("reference") is not None
+                   else returns(g["rewards"][:n], cem["view_weights"]))
         rows.append({"episode": g["episode"], "decision": g["decision"], "iteration": g["iteration"],
                      **agreement(student, teacher, min(m, len(plans) - 1), k)})
     return rows
@@ -336,7 +413,9 @@ def train(args):
     rng = random.Random(args.seed)
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
-    train_groups = groups(load_episodes(args.data))
+    real = args.target == "real"
+    train_groups = (real_groups(load_episodes(args.data), args.real_horizon) if real
+                    else groups(load_episodes(args.data)))
     if args.max_episodes:
         keep = sorted({g["episode"] for g in train_groups})[:args.max_episodes]
         train_groups = [g for g in train_groups if g["episode"] in keep]
@@ -344,10 +423,24 @@ def train(args):
     rng_val = random.Random(0)
     rng_val.shuffle(val_groups)
     val_groups = val_groups[:args.val_groups]
+    val_real = real_groups(load_episodes(args.val), args.real_horizon) if args.select == "real_error" else []
+    if args.select == "real_error" and not val_real:
+        raise ValueError("--select real_error needs --val episodes with executed windows")
     n_eval = args.eval_samples
     m_eval, k_eval = cascade_sizes(n_eval, args.eval_rescore, args.eval_elites)
     student = load_predictor(args.models_dir, args.student, checkpoint_dir=args.init)
-    teacher = load_predictor(args.models_dir, args.teacher) if args.feature_weight > 0 else None
+    teacher = (load_predictor(args.models_dir, args.teacher, checkpoint_dir=args.teacher_checkpoint)
+               if args.feature_weight > 0 and not real else None)
+    if teacher is not None and args.teacher_checkpoint:  # validate against this teacher, not the one that saved the data
+        for g in val_groups:
+            cem = g["cem"]
+            frames = cached_rollout(teacher, g["context"], g["plans"][:n_eval], action_repeat=cem["action_repeat"],
+                                    batch=args.teacher_batch)
+            g["reference"] = returns(rewards(frames, g["goal"], cem["stage_cost_weight"]), cem["view_weights"]).cpu()
+    own_reference = any("reference" in g for g in val_groups)
+    buckets = {}  # ground-truth rows are stacked, so a batch holds contexts of one warm-up length
+    for g in train_groups if real else ():
+        buckets.setdefault(len(g["context"]["warmup"]), []).append(g)
     net = student.transition_model
     net.requires_grad_(True)
     opt = torch.optim.AdamW(net.parameters(), lr=args.lr, weight_decay=args.weight_decay)
@@ -364,41 +457,64 @@ def train(args):
     log = (out / "log.jsonl").open("a")
 
     def evaluate(step):
+        """Logs the validation row of this step and returns the value the checkpoint rule reads."""
         net.eval()
+        row = {"step": step}
         with torch.no_grad():
-            row = {"step": step, "eval": mean_rows(group_agreement(student, val_groups, n_eval, m_eval, k_eval))}
+            if val_groups:
+                row["eval"] = mean_rows(group_agreement(student, val_groups, n_eval, m_eval, k_eval))
+            if own_reference:  # beside the agreement with this run's teacher: with the target that saved the data
+                saved = [{k: v for k, v in g.items() if k != "reference"} for g in val_groups]
+                row["eval_released"] = mean_rows(group_agreement(student, saved, n_eval, m_eval, k_eval))
+            if val_real:
+                with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=args.amp != "none"):
+                    row["real_error"] = real_error(
+                        val_real, lambda c, p, r: full_rollout(student, c, p, action_repeat=r), args.batch)
         print(json.dumps(row), flush=True)
         log.write(json.dumps(row) + "\n")
         log.flush()
-        return row["eval"]
+        return row["real_error"] if args.select == "real_error" else row["eval"]["elite_recall"]
 
+    has_val = bool(val_real) if args.select == "real_error" else bool(val_groups)
     best = None
-    if val_groups:
-        best = evaluate(0)["elite_recall"]
+    if has_val:
+        start = evaluate(0)
+        if args.select == "elite_recall":  # a draft is kept only if it ranks at least as well as it started
+            best = start
     started, window, skipped = time.perf_counter(), [], 0
     for step in range(1, args.steps + 1):
-        g = rng.choice(train_groups)
-        cem = g["cem"]
-        idx = torch.tensor(rng.sample(range(len(g["plans"])), min(args.batch, len(g["plans"]))))
-        plans, saved = g["plans"][idx], g["rewards"][idx].cuda()
-        goal = g["goal"].cuda()
-        with torch.enable_grad(), torch.amp.autocast("cuda", dtype=amp_dtype, enabled=args.amp != "none"):
-            pred = full_rollout(student, g["context"], plans, action_repeat=cem["action_repeat"])
-        pred = pred.float()
-        reward_s = rewards(pred, goal, cem["stage_cost_weight"])
-        losses = {}
-        if teacher is not None:
-            target = cached_rollout(teacher, g["context"], plans, action_repeat=cem["action_repeat"],
-                                    batch=args.teacher_batch).float()
-            losses["feature"] = (pred - target).abs().mean()
-            reward_t = rewards(target, goal, cem["stage_cost_weight"])
+        if real:  # ground truth: executed windows, one context per row, against the frames the simulator showed
+            pool = buckets[len(rng.choice(train_groups)["context"]["warmup"])]
+            rows = rng.sample(pool, min(args.batch, len(pool)))
+            with torch.enable_grad(), torch.amp.autocast("cuda", dtype=amp_dtype, enabled=args.amp != "none"):
+                pred = full_rollout(student, [g["context"] for g in rows], torch.cat([g["plans"] for g in rows]),
+                                    action_repeat=rows[0]["cem"]["action_repeat"])
+            target = torch.cat([g["target"] for g in rows]).cuda().float()
+            losses = {"feature": (pred.float() - target).abs().mean()}
+            loss = losses["feature"]
         else:
-            reward_t = saved
-        losses["score"] = (reward_s - reward_t).abs().sum(1).mean()
-        losses["rank"] = rank_loss(returns(reward_s, cem["view_weights"]), returns(reward_t, cem["view_weights"]),
-                                   args.tau)
-        loss = (args.feature_weight * losses.get("feature", 0.0) + args.score_weight * losses["score"]
-                + args.rank_weight * losses["rank"])
+            g = rng.choice(train_groups)
+            cem = g["cem"]
+            idx = torch.tensor(rng.sample(range(len(g["plans"])), min(args.batch, len(g["plans"]))))
+            plans, saved = g["plans"][idx], g["rewards"][idx].cuda()
+            goal = g["goal"].cuda()
+            with torch.enable_grad(), torch.amp.autocast("cuda", dtype=amp_dtype, enabled=args.amp != "none"):
+                pred = full_rollout(student, g["context"], plans, action_repeat=cem["action_repeat"])
+            pred = pred.float()
+            reward_s = rewards(pred, goal, cem["stage_cost_weight"])
+            losses = {}
+            if teacher is not None:
+                target = cached_rollout(teacher, g["context"], plans, action_repeat=cem["action_repeat"],
+                                        batch=args.teacher_batch).float()
+                losses["feature"] = (pred - target).abs().mean()
+                reward_t = rewards(target, goal, cem["stage_cost_weight"])
+            else:
+                reward_t = saved
+            losses["score"] = (reward_s - reward_t).abs().sum(1).mean()
+            losses["rank"] = rank_loss(returns(reward_s, cem["view_weights"]),
+                                       returns(reward_t, cem["view_weights"]), args.tau)
+            loss = (args.feature_weight * losses.get("feature", 0.0) + args.score_weight * losses["score"]
+                    + args.rank_weight * losses["rank"])
         if not torch.isfinite(loss):
             raise RuntimeError(f"non-finite loss at step {step}: {losses}")
         opt.zero_grad(set_to_none=True)
@@ -422,15 +538,15 @@ def train(args):
             log.flush()
         if step % args.eval_every == 0 or step == args.steps:
             save_checkpoint(student, args.student, args.models_dir, out / "checkpoint")
-            if val_groups:
-                recall = evaluate(step)["elite_recall"]
+            if has_val:
+                value = evaluate(step)
                 net.train(False)
-                if recall >= best:
-                    best = recall
+                if improves(args.select, value, best):
+                    best = value
                     save_checkpoint(student, args.student, args.models_dir, out / "checkpoint_best")
-                    (out / "best.json").write_text(json.dumps({"step": step, "elite_recall": recall}) + "\n")
+                    (out / "best.json").write_text(json.dumps({"step": step, args.select: value}) + "\n")
     (out / "done.json").write_text(json.dumps({"steps": args.steps, "elapsed_s": time.perf_counter() - started,
-                                               "best_val_elite_recall": best}) + "\n")
+                                               "select": args.select, f"best_val_{args.select}": best}) + "\n")
 
 
 def main(argv=None):
@@ -465,6 +581,15 @@ def main(argv=None):
     t.add_argument("--models-dir", type=Path, default=Path("models"))
     t.add_argument("--student", default="22m")
     t.add_argument("--teacher", default="1b")
+    t.add_argument("--teacher-checkpoint", type=Path, help="a checkpoint directory of the teacher's size in place of "
+                   "the released one; validation agreement is then measured against this teacher's own returns")
+    t.add_argument("--select", choices=SELECT, default="elite_recall", help="what the best checkpoint is chosen by: "
+                   "validation elite recall (highest), or the real-frame error on the --val episodes (lowest; for a "
+                   "model fine-tuned with --target real, chosen among the trained checkpoints only)")
+    t.add_argument("--target", choices=("teacher", "real"), default="teacher",
+                   help="real: no teacher; fine-tune on the executed actions and the frames the simulator showed")
+    t.add_argument("--real-horizon", type=int, help="--target real: executed actions per window (default: the "
+                                                    "planner's rollout length)")
     t.add_argument("--init", type=Path, help="start the student from this checkpoint directory (default: released)")
     t.add_argument("--steps", type=int, default=4000)
     t.add_argument("--batch", type=int, default=64, help="candidates of one group per step")

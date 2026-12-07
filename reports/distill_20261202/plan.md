@@ -145,3 +145,125 @@ alone all lose by the handoff's rule, and the released 22M keeps 0.73 of 1B's el
   `hfeat_b16` 0.987 (one elite of 304 apart), `hscore_rank` 0.941, `hscore` 0.842. By the rule the chosen run is
   `hfeat_hi`. `hfeat_b16` had finished 70 minutes earlier and was evaluated first as the preview; both are
   reported, and `hfeat_hi`'s rows are the ones the rule selects.
+
+## 11. Repeats and 200 episodes for the harder setting
+
+Written 2 Dec 18:25 UTC, before anything was launched (first job submitted 18:26); the recipient asked for it.
+
+**Question.** How much of the spread between the hard-setting drafts (29 to 43 of 60 reached alone) is run-to-run
+noise, and does "the distilled 22M alone keeps 1B's outcome" hold on 200 episodes.
+
+**Training.** Two recipes, three new runs each with `--seed` 1, 2, 3 (the seed changes only the order of training
+groups and candidates; the student always starts from the released 22M). Data, validation set, 2,000 steps and the
+feature loss are those of section 10.
+
+| recipe | candidates per step | learning rate | existing run (seed 0) | new runs |
+|---|---|---|---|---|
+| hi | 32 | 2e-4 | `hfeat_hi` | `hfeat_hi_s1`, `_s2`, `_s3` |
+| b16 | 16 | 5e-5 | `hfeat_b16` | `hfeat_b16_s1`, `_s2`, `_s3` |
+
+Each run's draft is its `checkpoint_best` by validation elite recall, as before.
+
+**Episodes.** Seeds 60–99 and 200–299 are added (`outputs/hardy`) to seeds 0–59, 200 in all. Seeds 100–169 stay
+out: they are the training and validation episodes. Arms on all 200 seeds: 1B alone at N = 128, the released 22M
+alone, each of the eight drafts alone, and the cascade (128 → 32) of `hfeat_hi`, the draft the section 10 rule chose.
+
+**Analysis, fixed now.**
+
+- Per draft: reached, and the paired difference to 1B alone with its 95% bootstrap interval and the handoff's
+  section 7 verdict, on 200 episodes.
+- Per recipe: the mean and the range of reached across its four drafts. That range is the run-to-run spread.
+- The claim "a distilled 22M alone keeps 1B's outcome" is reported as the number of drafts out of eight that keep.
+- The two recipes are compared by their four-draft means with the ranges shown; four runs each do not support a test.
+- No draft is selected by its outcome.
+
+## 12. Control: is the gain the teacher's knowledge or exposure to the task?
+
+Written 2 Dec 18:43 UTC, before launch; the recipient asked how the two were separated. They were not: every
+distilled draft was trained on this task's planning queries with 1B's predictions as the target.
+
+**Weaker-teacher control (no new code).** The `hi` recipe of section 11, seed 0, same data and steps, with the
+teacher replaced: `hfeat_hi_t50m` (`--teacher 50m`) and `hfeat_hi_t300m` (`--teacher 300m`). The student sees
+exactly the task inputs the 1B-taught student saw.
+
+- If the gain is the teacher's knowledge, a student should end near its own teacher: on the held-out hard contexts
+  the released 50M keeps 0.853 of 1B's elites and the released 300M 0.958, against 0.971 for the 1B-taught student
+  and 0.732 for the released 22M.
+- If the gain is exposure to the task, the 50M-taught student should match the 1B-taught one.
+
+Measured for each: ranking agreement with 1B on the held-out hard contexts (300 groups), and the draft alone on the
+200 seeds of section 11, paired against 1B alone and against the 1B-taught `hfeat_hi`.
+
+**Ground-truth control** (specified 2 Dec 18:50 UTC, a minute after its two jobs were submitted and before they
+started at 18:53; both stopped at their own pre-check and trained nothing, see the note below). Fine-tune the 22M with no teacher
+(`train --target real`): the saved episodes hold, for every decision, the action the robot then made and the frame
+the simulator then showed. A training example is a window of 5 executed actions from a decision's context, rolled
+out as the planner does (two half-steps per action), with L1 to the 5 real frames. The same 55 episodes give 385
+such windows, against 2,090 candidate sets of 128 for distillation: the teacher labels every candidate the planner
+considered, the simulator only the one it executed. That difference in data is part of what is being compared.
+
+- Runs: `hreal_hi` (32 windows per step, learning rate 2e-4) and `hreal_b16` (16, 5e-5), 2,000 steps, seed 0.
+- Validation every 100 steps instead of 250, because so little data may peak early. The checkpoint is still chosen
+  by validation elite recall against 1B's saved rewards, the same rule as every other run; this uses 1B for model
+  selection only and can only favour the control.
+- Measured as for the weaker-teacher runs. If fine-tuning on the task is what matters, these drafts should rank and
+  plan like the 1B-taught ones.
+- Not covered: a ground-truth run with more simulator data than the 55 episodes.
+- **Note, 19:03 UTC.** The first two ground-truth jobs stopped at their pre-check: stacking different contexts in a
+  batch differed from single rollouts by up to 0.086 (values around 0.47). A diagnostic showed this is fp16
+  batch-size noise and not a fault: the previous code differs by the same amount between batch 1 and batch 4 of one
+  context (mean 0.1% of the value), the refactored rollout equals the previous code exactly for one context and
+  for copies of one context, and the stacked rows differ from their single rollouts by a mean of 0.09%, evenly over
+  rows and steps. The pre-check now tests exact equality where it must hold and a 0.5% mean bound elsewhere; the
+  two runs were resubmitted unchanged.
+
+## 13. A 1B fine-tuned on the task, alone and as the teacher
+
+Written 2 Dec 21:45 UTC, before any of its runs and before the code for it existed. It was written after interim
+results of sections 11 and 12 were seen (on up to 170 common episodes: released 1B alone 86, released 22M alone 61,
+the three `hfeat_b16` repeats 102 to 116, `hreal_b16` 97 of 163 against 81, `hfeat_hi_t50m` 21 of 125 against 62).
+Those results say the students have seen the task and the 1B has not, and that real frames teach the 22M as well as
+the released 1B does. The recipient asked: if the 1B is fine-tuned on the task and used as the teacher, is that the
+winner?
+
+**Runs** (one of each; nothing is tuned on outcomes).
+
+1. `hreal_1b`: the 1B fine-tuned on the task's real frames. The data, the target and the loss of `hreal_b16`
+   (`train --target real`: the same 55 episodes, 385 windows of 5 executed actions, L1 to the 5 real frames), with
+   the 1B as the student. Recipe, fixed here: 16 windows per step, learning rate 1e-5, 300 steps, 30 warm-up steps,
+   weight decay 0.01, gradient clip 1.0, fp16 autocast with gradient scaling, seed 0. If memory or time forces fewer
+   windows per step, 8 is used and that is reported.
+   - **Checkpoint.** Every 50 steps the real next-frame error is measured on the validation seeds 160-169 (the 70
+     windows of those ten episodes, the training loss computed without gradient). The checkpoint with the lowest
+     validation error among steps 50 to 300 is the fine-tuned 1B. It is not chosen by agreement with the released
+     1B (that would select for staying the same) and not by any evaluation outcome. The error at step 0, the
+     released 1B, is reported; if no trained checkpoint is below it, that is reported and the best trained
+     checkpoint is still evaluated, flagged as not better on validation.
+   - Agreement with the released 1B's saved rewards on 24 validation groups is logged at the same steps, for
+     description only.
+2. The fine-tuned 1B alone in the harder setting, N = 128, on the 200 seeds of section 11.
+3. `hfeat_b16_tft1b_s1`: a 22M distilled from the fine-tuned 1B with the settings of `hfeat_b16_s1` unchanged
+   (feature L1, 16 candidates per step, learning rate 5e-5, 2,000 steps, seed 1), the teacher being the checkpoint
+   of run 1. Its validation elite recall is measured against the fine-tuned teacher's own ranking of the validation
+   candidates (computed once from the teacher) and the checkpoint is chosen by it, the rule of every other
+   distilled run with this run's teacher in place of the released one; agreement with the released 1B's saved
+   rewards is logged beside it. Then that draft alone on the same 200 seeds.
+
+**Analysis, fixed here.** Each arm is compared with the released 1B alone on the same episodes: episodes reached,
+and the paired difference in final distance with a 95% bootstrap interval, with the keeps / loses rule of the other
+arms. The table has the released 1B alone, the fine-tuned 1B alone, the three `hfeat_b16` repeats, `hreal_b16`, and
+`hfeat_b16_tft1b_s1`. For the question asked, `hfeat_b16_tft1b_s1` is also paired against `hfeat_b16_s1` (the same
+recipe and seed with the released teacher) and against `hreal_b16`: it is "the winner" only if both intervals lie
+wholly on the closer side. One run per arm: the three released-teacher repeats already span 102 to 116 of 170, so a
+difference inside that span is not evidence for either teacher.
+
+**Expectation, stated before the runs.** The fine-tuned 1B alone is expected to beat the released 1B, because every
+22M that saw the task does. Whether it is a better teacher than the real frames is open: `hreal_b16` already matches
+the 22M drafts distilled from the released 1B, so the teacher may not be what limits the 22M.
+
+- Not covered: more than one fine-tuning run of the 1B, other learning rates or lengths, the fine-tuned 1B in the
+  cascade, and the benchmark setting.
+- **Dropped, 2 Dec 21:52 UTC.** The recipient dropped this experiment because of the poster deadline, before any
+  outcome was seen: no job was submitted, nothing was trained or evaluated, and no number for it exists. What
+  remains is the code written for it (`train --select real_error`, `train --teacher-checkpoint`, `real_error`,
+  `improves`, and a per-group `reference` in `group_agreement`, with their unit tests); none of it has run on a GPU.
