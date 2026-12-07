@@ -1,0 +1,10 @@
+<launch>
+  <include file="$(find-pkg-share realsense2_camera)/launch/rs_launch.py">
+    <arg name="serial_no" value="'115422250397'"/>
+    <arg name="camera_name" value="camera_f"/>
+  </include>
+  <node pkg="image_transport" exec="republish" name="robojepa_color_republish" args="raw compressed">
+    <remap from="in" to="/camera_f/color/image_raw"/>
+    <remap from="out/compressed" to="/camera_f/color/compressedd"/>
+  </node>
+</launch>

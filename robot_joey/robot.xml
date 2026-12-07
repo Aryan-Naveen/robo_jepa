@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<CycloneDDS xmlns="https://cdds.io/config">
+  <Domain id="any">
+    <General><Interfaces><NetworkInterface address="10.29.138.97"/></Interfaces></General>
+    <Discovery><ParticipantIndex>auto</ParticipantIndex><MaxAutoParticipantIndex>48</MaxAutoParticipantIndex><Peers><Peer address="10.47.6.177"/></Peers></Discovery>
+  </Domain>
+</CycloneDDS>

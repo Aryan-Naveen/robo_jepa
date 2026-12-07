@@ -52,7 +52,7 @@ class Scorer:
         self.stage = stage_cost_weight
         self._rep = {}
 
-    def __call__(self, plans):
+    def __call__(self, plans, *, first_step_features=None):
         out = []
         for i in range(0, len(plans), self.samples):
             p = plans[i:i + self.samples]
@@ -65,6 +65,8 @@ class Scorer:
                 for _ in range(self.ar):
                     pred, hist = self.model.step(p[:, h:h + 1] / self.ar, hist, no_grad=True, device=self.device,
                                                  use_cache=self.use_cache, batch=100)
+                if h == 0 and first_step_features is not None:
+                    first_step_features.append(pred.detach().cpu().clone())
                 if self.stage:
                     weight = self.stage / p.shape[1] + (1 - self.stage if h == p.shape[1] - 1 else 0)
                     r[:, h:h + 1] = self.objective(self.goal.flatten(3, 5), pred.flatten(3, 5).to(self.device)).cpu() * weight
