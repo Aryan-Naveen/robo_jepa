@@ -1,0 +1,30 @@
+{
+ "distilled 22M alone": {
+  "episodes": 60,
+  "reached": 36,
+  "mean_cm": 7.798934047057529,
+  "median_cm": 3.9969988838274286,
+  "planning_s_per_decision": 3.742182465348742,
+  "target_s_per_decision": 3.594236323602834,
+  "draft_s_per_decision": 0.0,
+  "peak_gib": 7.8181233406066895
+ },
+ "distilled 22M + 1B": {
+  "episodes": 60,
+  "reached": 29,
+  "mean_cm": 10.685895715596887,
+  "median_cm": 5.775555412195535,
+  "planning_s_per_decision": 11.600041678970834,
+  "target_s_per_decision": 7.892250801379365,
+  "draft_s_per_decision": 3.577500205224108,
+  "peak_gib": 19.203670024871826,
+  "paired": {
+   "n": 60,
+   "mean": 2.8869616685393575,
+   "lo": 0.12402003699530136,
+   "hi": 5.586578720337268,
+   "reached_fewer": 7,
+   "verdict": "loses"
+  }
+ }
+}

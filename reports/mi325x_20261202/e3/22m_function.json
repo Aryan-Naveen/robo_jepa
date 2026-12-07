@@ -1,0 +1,38 @@
+{
+  "model": "22m",
+  "batch_size": 2,
+  "steps": 3,
+  "device": "cpu",
+  "results": {
+    "fp32": {
+      "output_dtype": "torch.float32",
+      "max_abs_difference": 6.246566772460938e-05,
+      "relative_l1_difference": 1.730357780616032e-06,
+      "output_abs_mean": 0.5596263408660889,
+      "rotated_blocks": 7,
+      "residual_rotation": "randomized Hadamard",
+      "rotation_seed": 0,
+      "token_encoders_rotated_at_run_time": [
+        "action_encoder",
+        "state_encoder"
+      ],
+      "head_mix_before_proj": true,
+      "hadamard_before_mlp_down_projection": true
+    },
+    "fp64": {
+      "output_dtype": "torch.float64",
+      "max_abs_difference": 2.7411406477995115e-13,
+      "relative_l1_difference": 8.496167019207211e-15,
+      "output_abs_mean": 0.5596264385514138,
+      "rotated_blocks": 7,
+      "residual_rotation": "randomized Hadamard",
+      "rotation_seed": 0,
+      "token_encoders_rotated_at_run_time": [
+        "action_encoder",
+        "state_encoder"
+      ],
+      "head_mix_before_proj": true,
+      "hadamard_before_mlp_down_projection": true
+    }
+  }
+}

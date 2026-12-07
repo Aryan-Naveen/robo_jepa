@@ -1,0 +1,30 @@
+{
+ "1B alone": {
+  "episodes": 30,
+  "reached": 21,
+  "mean_cm": 7.95735731732561,
+  "median_cm": 3.536619908771104,
+  "planning_s_per_decision": 8.090830739839232,
+  "target_s_per_decision": 8.024282633116249,
+  "draft_s_per_decision": 0.0,
+  "peak_gib": 9.940545082092285
+ },
+ "1B alone, RoPE fused": {
+  "episodes": 30,
+  "reached": 21,
+  "mean_cm": 7.95735731732561,
+  "median_cm": 3.536619908771104,
+  "planning_s_per_decision": 5.918061788966103,
+  "target_s_per_decision": 5.834702107640139,
+  "draft_s_per_decision": 0.0,
+  "peak_gib": 9.943167686462402,
+  "paired": {
+   "n": 30,
+   "mean": 0.0,
+   "lo": 0.0,
+   "hi": 0.0,
+   "reached_fewer": 0,
+   "verdict": "keeps"
+  }
+ }
+}
