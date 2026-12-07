@@ -17,6 +17,8 @@ FAST="--task obstacle_reach --model-size 1b --obstacle-class Toaster --reach-min
   --horizon 5 --cem-iterations 5 --later-cem-iterations 3 --trials 5 --maxnorm 0.1 --init-std 0.1 --running-cost \
   --view-weights 0.8 0.2 --quant w8a8_smooth --attn sage"
 python -m experiments run $FAST --samples 32  --output results/fast_1b/n0032
+python -m experiments run $FAST --model-size 100m --samples 32  --output results/fast_100m/n0032
+python -m experiments run $FAST --model-size 100m --samples 128 --output results/fast_100m/n0128
 python -m experiments run $FAST --samples 128 --cascade-draft 100m --rescore 32 --output results/fast_cascade_1b_100m_m32/n0128
 python -m experiments run $FAST --samples 128 --output results/fast_1b/n0128
 ```
@@ -25,6 +27,8 @@ python -m experiments run $FAST --samples 128 --output results/fast_1b/n0128
 
 | run | success | mean final distance | per seed (cm) | planning s/decision | min/episode | whole run |
 |---|---|---|---|---|---|---|
+| 100M, N=32 | 2/5 | 17.6 cm | 0.8, 2.0, 32.7, 36.8, 15.8 | 2.9 s | 2.8 | ~14 min |
+| 100M, N=128 | 2/5 | 16.8 cm | 0.7, 1.2, 33.2, 33.9, 14.8 | 11.5 s | 5.1 | ~26 min |
 | 1B, N=32 | 2/5 | 17.2 cm | 1.3, 0.8, 32.2, 37.2, 14.5 | 11.0 s | 5.2 | ~26 min |
 | **cascade: 100M scores 128, 1B re-scores top 32** | 2/5 | **14.2 cm** | 0.6, 0.5, 27.7, 28.6, 13.8 | **22.4 s** | 8.3 | ~42 min |
 | 1B, N=128 | 2/5 | 14.3 cm | 0.8, 0.2, 27.6, 28.6, 14.5 | 43.6 s | ~14 | ~70 min |
@@ -33,6 +37,10 @@ python -m experiments run $FAST --samples 128 --output results/fast_1b/n0128
   the same place. Filtering with the draft cost no measurable quality.
 - **Planning is 1.95× faster than 1B at N=128.** In the cascade, 1B spends the same time as at N=32 (11.0 s), and the
   draft adds 11.4 s.
+- **100M alone is worse, but only on the hard seeds.** At N=128 it costs the same as the cascade's draft (11.5 s)
+  and ends at 16.8 cm, versus 14.2 cm for the cascade. The gap comes from seeds 2 and 3 (33–34 cm vs 28–29 cm). On
+  seeds 0, 1 and 4, all five runs end within about 2 cm of each other. More samples help 100M less than 1B
+  (17.6 → 16.8 cm vs 17.2 → 14.3 cm).
 - **A bigger candidate pool helps.** Going from N=32 to N=128 cuts the mean distance from 17.2 to 14.3 cm, and the
   cascade keeps that gain for about half the cost.
 
