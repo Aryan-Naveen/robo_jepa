@@ -53,23 +53,55 @@ class DraftContext:
 
     def build(self, draft, wm_state, device="cuda"):
         """The draft's version of wm_state (the target's batch-1 context given to CEM)."""
-        from app.robo_jepa.world_model import WorldModelState
         self.recording = False
         if wm_state.cache is None:  # no warm-up yet: the state is just features, valid for any model
             return wm_state
         if not self.records:
             raise RuntimeError("cascade: CEM got a KV-cached context but no warm-up steps were recorded")
-        _, feats0, states0 = self.records[0]
-        st = WorldModelState.from_features(features=feats0, states=states0, view_map=wm_state.view_map,
-                                           embodiment_ids=wm_state.embodiment_ids).to(device)
-        with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.float16):
-            for i, (action, _, _) in enumerate(self.records):
-                _, st = draft.step(action, st, no_grad=True, device=device, use_cache=True, batch=100)
-                nxt = self.records[i + 1] if i + 1 < len(self.records) else (None, wm_state.features, wm_state.states)
-                st.features = nxt[1].to(device)
-                if nxt[2] is not None:
-                    st.states = nxt[2].to(device)
-        return st
+        return _replay(draft, self.records, wm_state.features, wm_state.states, wm_state.view_map,
+                       wm_state.embodiment_ids, device)
+
+    def snapshot(self, wm_state):
+        """CPU copies of what this decision started from (`run --save-contexts`): the warm-up steps and the context
+        frame given to CEM. `restore` rebuilds the state for any model."""
+        self.recording = False
+        warmup = [] if wm_state.cache is None else [
+            {"action": _cpu(action), "features": _cpu(features), "states": _cpu(states)}
+            for action, features, states in self.records]
+        return {"warmup": warmup, "features": _cpu(wm_state.features), "states": _cpu(wm_state.states),
+                "view_map": _cpu(wm_state.view_map), "embodiment_ids": _cpu(wm_state.embodiment_ids)}
+
+    @staticmethod
+    def restore(model, snapshot, device="cuda"):
+        """`model`'s batch-1 state for a saved context: cache-free if the decision had no warm-up, else replayed."""
+        from app.robo_jepa.world_model import WorldModelState
+        if not snapshot["warmup"]:
+            return WorldModelState.from_features(features=snapshot["features"], states=snapshot["states"],
+                                                 view_map=snapshot["view_map"],
+                                                 embodiment_ids=snapshot["embodiment_ids"]).to(device)
+        records = [(w["action"], w["features"], w["states"]) for w in snapshot["warmup"]]
+        return _replay(model, records, snapshot["features"], snapshot["states"], snapshot["view_map"],
+                       snapshot["embodiment_ids"], device)
+
+
+def _cpu(value):
+    return value.detach().to("cpu", copy=True) if torch.is_tensor(value) else value
+
+
+def _replay(model, records, features, states, view_map, embodiment_ids, device):
+    """Run the recorded batch-1 warm-up steps on `model` and hand it the context frame the target was given."""
+    from app.robo_jepa.world_model import WorldModelState
+    _, feats0, states0 = records[0]
+    st = WorldModelState.from_features(features=feats0, states=states0, view_map=view_map,
+                                       embodiment_ids=embodiment_ids).to(device)
+    with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.float16):
+        for i, (action, _, _) in enumerate(records):
+            _, st = model.step(action, st, no_grad=True, device=device, use_cache=True, batch=100)
+            nxt = records[i + 1] if i + 1 < len(records) else (None, features, states)
+            st.features = nxt[1].to(device)
+            if nxt[2] is not None:
+                st.states = nxt[2].to(device)
+    return st
 
 
 def cascade_cem(world_model, wm_state, goal_features, *, draft, draft_state, rescore, rescore_late=None,

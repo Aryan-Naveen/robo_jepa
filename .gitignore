@@ -39,6 +39,7 @@ weights/
 
 # Cluster-specific SLURM launchers (kept locally, not part of the repo)
 slurm/
+envs/local.sh
 
 # Local test suite and fixtures helpers (kept locally, not part of the repo)
 app/robo_jepa/tests/
