@@ -125,3 +125,14 @@ This invocation preserves the Wi-Fi DDS profile. The existing `run_confirmed_loo
 **Evidence per move:** `proposal.json` records the selected delta and expected ID. Joey’s `executing plan N` and `plan N done` establish controller acceptance and completion. `comparison.json` contains measured TCP displacement. `prediction.pt` and `outcome.pt` contain predicted and observed features; the paired camera frames are `current.png` and `after.png`. A lone proposal does not establish movement. Record the run directory and the operator’s observed outcome before resetting for the next trial.
 
 Verified example on the workstation: `../runs/joey_live/confirmed_loop_jgea7do5`, old progress head with fixed start. The first two completed moves had measured upward displacements of 11.1 mm and 10.8 mm. Treat this as a historical run ID; inspect the live session for the current plan number.
+
+## 5. Release the bottle
+
+After the workstation loop stops and Joey finishes its last move, run this in workstation Zsh. Define the alias once per shell, or add the alias line to `~/.zshrc`.
+
+```zsh
+alias joey-drop='/home/multyxu/course/tinyml_jepa_ws/robot_jepa_team/robot_joey/drop_bottle.zsh'
+joey-drop
+```
+
+The command requests a 100 mm opening from the right follower, using only the gripper joint. It uses the step 1 Wi-Fi profile when present. The command waits for a ROS subscriber and times out after 15 seconds. Check the release visually.
