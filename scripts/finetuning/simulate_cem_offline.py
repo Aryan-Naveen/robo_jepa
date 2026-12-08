@@ -142,6 +142,11 @@ def main():
                                                          "to the planner's score (progress_head.py)")
     p.add_argument("--progress-weight", type=float, default=0.2)
     p.add_argument("--latent-weight", type=float, default=1.0, help="weight of the latent-distance term (0: head only)")
+    p.add_argument("--offset-head", default=None, help="goal_offset_head.pt: subtract weight * predicted distance-to-go "
+                                                       "from the planner's score (goal_offset_head.py)")
+    p.add_argument("--offset-weight", type=float, default=1.0, help="per metre")
+    p.add_argument("--offset-up-first", type=float, default=0.0, help="extra cost per metre of height still missing "
+                                                                      "below the goal (0: straight-line distance)")
     p.add_argument("--bin-margin", type=float, default=0.03)
     p.add_argument("--rim-clearance", type=float, default=0.05)
     args = p.parse_args()
@@ -204,6 +209,11 @@ def main():
         if head:  # progress is measured from this rollout's first frame
             first_vr, _ = load_episode(args.data, name)
             objective = ProgressObjective(head, frame_features(wm, first_vr, frame), args.progress_weight, args.latent_weight)
+        if args.offset_head:
+            from goal_offset_head import OffsetObjective, load_head as load_offset_head
+
+            objective = OffsetObjective(load_offset_head(args.offset_head, device), args.offset_weight, args.latent_weight,
+                                        args.offset_up_first)
         executed, steps, tiles, end, still = [all_states[name][frame, :3].copy()], [], [], "OUT OF STEPS", 0
         for k in range(args.max_replans):
             vr, states = load_episode(args.data, cur_ep)  # one video open at a time
