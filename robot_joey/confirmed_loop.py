@@ -126,6 +126,12 @@ def main():
         d.mkdir()
         subprocess.run(['/usr/bin/python3','-m','robot_joey.capture_arm_frame',str(d/'current.png')],env=ros_env,check=True)
         obs=json.loads((d/'current.json').read_text())
+        # Measure from the paired observation through action selection. Exclude
+        # earlier GPU work (e.g. encoding the goal once at startup).
+        torch.cuda.synchronize()
+        torch.cuda.reset_peak_memory_stats()
+        allocated_before = torch.cuda.memory_allocated()
+        planning_start = time.perf_counter()
         if args.head == 'progress' and start_features is None:
             with torch.inference_mode(), torch.autocast("cuda", dtype=torch.bfloat16):
                 start_features = model[2](args.progress_start_image or d/'current.png')
@@ -133,13 +139,24 @@ def main():
                               start_features=start_features, latent_dir=d if args.record_latents else None)
         advance=bool(scores[0]>scores[1])
         delta=candidate[0,:3].tolist() if advance else [0.,0.,0.]
+        torch.cuda.synchronize()
+        planning_seconds = time.perf_counter() - planning_start
+        peak_allocated = torch.cuda.max_memory_allocated()
+        peak_reserved = torch.cuda.max_memory_reserved()
         report=dict(first_delta_m=delta, score_plan=scores[0].item(),score_hold=scores[1].item(),
+                    planning_metrics=dict(wall_seconds=planning_seconds,
+                                          cuda_allocated_at_start_bytes=allocated_before,
+                                          cuda_peak_allocated_bytes=peak_allocated,
+                                          cuda_peak_reserved_bytes=peak_reserved),
                     frame='base_link',goal=str(args.goal),head=args.head,
                     head_checkpoint=str(args.checkpoint / HEAD_FILES[args.head]),
                     progress_start_image=os.path.relpath(args.progress_start_image or run/'step_001/current.png', d)
                     if args.head == 'progress' else None,
                     expected_plan_id=args.after_plan+i)
         (d/'proposal.json').write_text(json.dumps(report,indent=2))
+        print(f'Step {i} planning took {planning_seconds:.2f} s | PyTorch GPU peak '
+              f'{peak_allocated / 2**30:.2f} GiB allocated, '
+              f'{peak_reserved / 2**30:.2f} GiB reserved', flush=True)
         if not advance:
             print('Model selected hold. Loop finished.',flush=True)
             return
