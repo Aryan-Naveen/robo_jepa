@@ -1,0 +1,119 @@
+{
+  "completed": 2,
+  "planned": 10,
+  "failures": [
+    "/home/aryannav/mit/courses/fall2026/robojepa/robo_jepa/outputs/michal_confirmation_20261201/1b_n256_msaa0/trial_00012/failure.json"
+  ],
+  "reference_provenance": "User-reported Michal baseline; exact command/render setting not yet supplied",
+  "michal_reported": {
+    "successes": 7,
+    "episodes": 10,
+    "mean_goal_cm": 5.0,
+    "mean_planning_s": 149.0,
+    "mean_episode_s": 244.0
+  },
+  "our_config": {
+    "task": "obstacle_reach",
+    "model_size": "1b",
+    "trials": 10,
+    "render_samples": 0,
+    "seed": 10,
+    "scene": 0,
+    "models_dir": "/home/aryannav/mit/courses/fall2026/robojepa/models",
+    "checkpoint_step": "300k",
+    "checkpoint_dir": null,
+    "output": "/home/aryannav/mit/courses/fall2026/robojepa/robo_jepa/outputs/michal_confirmation_20261201/1b_n256_msaa0",
+    "samples": 256,
+    "batch_size": 16,
+    "planning_steps": 8,
+    "horizon": 2,
+    "cem_iterations": 4,
+    "later_cem_iterations": 2,
+    "elite_fraction": 0.25,
+    "min_elites": 4,
+    "proposal_distribution": "gaussian",
+    "final_selection": "best",
+    "stage_cost_weight": 0.5,
+    "maxnorm": 0.12,
+    "robot_init_std": 0.07,
+    "momentum_std": 0.3,
+    "action_repeat": 1,
+    "success_distance": 0.05,
+    "success_reference": "goal_pose",
+    "object": "banana",
+    "reach_min_distance": 0.2,
+    "reach_max_distance": 0.35,
+    "obstacle_clearance": 0.03,
+    "obstacle_direction": "left_to_right",
+    "obstacle_endpoint_below_top": 0.05,
+    "obstacle_class": "CoffeeMachine",
+    "gpu": "0",
+    "port": 7500,
+    "master_port": 29721,
+    "startup_timeout": 600,
+    "trial_timeout": 14400,
+    "flops": "off",
+    "quant": "fp16",
+    "quant_load_cpu": true,
+    "fast_planner": true,
+    "raw_video_only": true,
+    "view_weights": [
+      1.0,
+      0.0
+    ],
+    "elites": 64,
+    "attn": "sage",
+    "embodiment_id": 3,
+    "schema_version": 2
+  },
+  "ours": {
+    "successes": 1,
+    "episodes": 2,
+    "mean_goal_cm": 17.55524126251556,
+    "mean_env_target_cm": 17.56430798354329,
+    "mean_planning_s": 127.00290244299686,
+    "mean_episode_s": 217.73853623600735,
+    "total_minutes": 7.2579512078669115
+  },
+  "concurrency": {
+    "started_utc": "2026-12-01T21:50:14.103036+00:00",
+    "models": [
+      "1b",
+      "22m"
+    ],
+    "gpu_shared": true,
+    "requested_by_user": true,
+    "note": "Timing from overlapping episodes is contended. Do not claim isolated latency/speedup against prior runs. Seed10 1B completed before22M launch; later overlap varies. User paused1B to prioritize22M; partial1B seed11 must restart on resume.",
+    "config_differences": {
+      "port": [
+        7500,
+        7510
+      ],
+      "model_size": [
+        "1b",
+        "22m"
+      ],
+      "master_port": [
+        29721,
+        29731
+      ],
+      "output": [
+        "/home/aryannav/mit/courses/fall2026/robojepa/robo_jepa/outputs/michal_confirmation_20261201/1b_n256_msaa0",
+        "/home/aryannav/mit/courses/fall2026/robojepa/robo_jepa/outputs/michal_confirmation_20261201/22m_n256_msaa0"
+      ],
+      "checkpoint_step": [
+        "300k",
+        "150k"
+      ]
+    },
+    "1b_pause_requested_utc": "2026-12-01T21:53:40.113684+00:00"
+  },
+  "22m": {
+    "episodes": 1,
+    "successes": 1,
+    "mean_goal_cm": 3.485827935839151,
+    "mean_env_target_cm": 3.4907783958157204,
+    "mean_planning_s": 24.752981084020576,
+    "mean_episode_s": 101.5062200910179
+  }
+}

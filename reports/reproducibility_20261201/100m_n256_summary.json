@@ -1,0 +1,9 @@
+{
+  "completed": 10,
+  "successes": 7,
+  "mean_wall_s": 106.18874535600189,
+  "mean_goal_cm": 8.85877497223897,
+  "mean_env_target_cm": 9.55842807884282,
+  "median_goal_cm": 3.2542907128147203,
+  "total_minutes": 17.698124226000314
+}

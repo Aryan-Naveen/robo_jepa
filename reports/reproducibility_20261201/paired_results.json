@@ -1,0 +1,1192 @@
+[
+  {
+    "seed": 13,
+    "episodes": [
+      {
+        "repeat": "a",
+        "success": false,
+        "final_cm": 6.9905297816660354,
+        "wall_s": 218.5739342230081,
+        "planning_s": 124.09510467902874
+      },
+      {
+        "repeat": "b",
+        "success": false,
+        "final_cm": 6.9905297816660354,
+        "wall_s": 210.3637882870098,
+        "planning_s": 118.6960065739986
+      }
+    ],
+    "identical": true,
+    "comparison": {
+      "poses": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "joints": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_rewards": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_total_reward": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_disc_return": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_gamma": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_success": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_sim_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_blocking_converged": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_blocking_residual_m": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_guard_active": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_guard_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_margin_observed": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_margin_min_rad": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_target_workspace_clipped": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_target_workspace_clip_m": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_workspace_clipped_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_position_norm_clipped_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_distance_to_goal": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_d0": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_reward": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "commanded_actions": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "goal_img_0.png": {
+        "identical": true
+      },
+      "goal_img_1.png": {
+        "identical": true
+      },
+      "scene.json": {
+        "identical": true
+      }
+    }
+  },
+  {
+    "seed": 12,
+    "episodes": [
+      {
+        "repeat": "a",
+        "success": true,
+        "final_cm": 1.6256401387081687,
+        "wall_s": 203.88038945102016,
+        "planning_s": 117.08304201898864
+      },
+      {
+        "repeat": "b",
+        "success": true,
+        "final_cm": 1.6256401387081687,
+        "wall_s": 207.35930050100433,
+        "planning_s": 120.37930931302253
+      }
+    ],
+    "identical": true,
+    "comparison": {
+      "poses": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "joints": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_rewards": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_total_reward": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_disc_return": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_gamma": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_success": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_sim_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_blocking_converged": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_blocking_residual_m": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_guard_active": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_guard_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_margin_observed": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_margin_min_rad": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_target_workspace_clipped": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_target_workspace_clip_m": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_workspace_clipped_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_position_norm_clipped_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_distance_to_goal": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_d0": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_reward": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "commanded_actions": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "goal_img_0.png": {
+        "identical": true
+      },
+      "goal_img_1.png": {
+        "identical": true
+      },
+      "scene.json": {
+        "identical": true
+      }
+    }
+  },
+  {
+    "seed": 10,
+    "episodes": [
+      {
+        "repeat": "a",
+        "success": true,
+        "final_cm": 1.572616958307563,
+        "wall_s": 201.52486229600618,
+        "planning_s": 119.19891881596413
+      },
+      {
+        "repeat": "b",
+        "success": true,
+        "final_cm": 1.572616958307563,
+        "wall_s": 200.98153141100192,
+        "planning_s": 118.70084718801081
+      }
+    ],
+    "identical": true,
+    "comparison": {
+      "poses": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "joints": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_rewards": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_total_reward": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_disc_return": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_gamma": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_success": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_sim_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_blocking_converged": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_blocking_residual_m": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_guard_active": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_guard_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_margin_observed": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_margin_min_rad": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_target_workspace_clipped": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_target_workspace_clip_m": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_workspace_clipped_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_position_norm_clipped_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_distance_to_goal": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_d0": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_reward": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "commanded_actions": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "goal_img_0.png": {
+        "identical": true
+      },
+      "goal_img_1.png": {
+        "identical": true
+      },
+      "scene.json": {
+        "identical": true
+      }
+    }
+  },
+  {
+    "seed": 11,
+    "episodes": [
+      {
+        "repeat": "a",
+        "success": false,
+        "final_cm": 33.53786556672355,
+        "wall_s": 212.9486640150135,
+        "planning_s": 117.47517120401608
+      },
+      {
+        "repeat": "b",
+        "success": false,
+        "final_cm": 33.53786556672355,
+        "wall_s": 210.43669030599995,
+        "planning_s": 116.47771723300684
+      }
+    ],
+    "identical": true,
+    "comparison": {
+      "poses": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "joints": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_rewards": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_total_reward": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_disc_return": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_gamma": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_success": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_sim_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_blocking_converged": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_blocking_residual_m": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_guard_active": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_guard_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_margin_observed": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_margin_min_rad": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_target_workspace_clipped": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_target_workspace_clip_m": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_workspace_clipped_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_position_norm_clipped_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_distance_to_goal": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_d0": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_reward": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "commanded_actions": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "goal_img_0.png": {
+        "identical": true
+      },
+      "goal_img_1.png": {
+        "identical": true
+      },
+      "scene.json": {
+        "identical": true
+      }
+    }
+  },
+  {
+    "seed": 14,
+    "episodes": [
+      {
+        "repeat": "a",
+        "success": true,
+        "final_cm": 1.0902207860709696,
+        "wall_s": 189.91293879199657,
+        "planning_s": 122.3427464159613
+      },
+      {
+        "repeat": "b",
+        "success": true,
+        "final_cm": 1.0902207860709696,
+        "wall_s": 189.85354972898494,
+        "planning_s": 123.29023110296112
+      }
+    ],
+    "identical": true,
+    "comparison": {
+      "poses": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "joints": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_rewards": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_total_reward": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_disc_return": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_gamma": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_success": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_sim_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_blocking_converged": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_blocking_residual_m": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_guard_active": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_guard_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_margin_observed": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_margin_min_rad": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_target_workspace_clipped": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_target_workspace_clip_m": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_workspace_clipped_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_position_norm_clipped_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_distance_to_goal": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_d0": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_reward": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "commanded_actions": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "goal_img_0.png": {
+        "identical": true
+      },
+      "goal_img_1.png": {
+        "identical": true
+      },
+      "scene.json": {
+        "identical": true
+      }
+    }
+  },
+  {
+    "seed": 15,
+    "episodes": [
+      {
+        "repeat": "a",
+        "success": true,
+        "final_cm": 3.7698834387311044,
+        "wall_s": 216.7994014309952,
+        "planning_s": 123.3214763260039
+      },
+      {
+        "repeat": "b",
+        "success": true,
+        "final_cm": 3.7698834387311044,
+        "wall_s": 216.84759128297446,
+        "planning_s": 123.3960261970642
+      }
+    ],
+    "identical": true,
+    "comparison": {
+      "poses": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "joints": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_rewards": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_total_reward": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_disc_return": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_gamma": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_success": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_sim_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_blocking_converged": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_blocking_residual_m": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_guard_active": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_guard_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_margin_observed": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_margin_min_rad": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_target_workspace_clipped": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_target_workspace_clip_m": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_workspace_clipped_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_position_norm_clipped_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_distance_to_goal": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_d0": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_reward": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "commanded_actions": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "goal_img_0.png": {
+        "identical": true
+      },
+      "goal_img_1.png": {
+        "identical": true
+      },
+      "scene.json": {
+        "identical": true
+      }
+    }
+  },
+  {
+    "seed": 16,
+    "episodes": [
+      {
+        "repeat": "a",
+        "success": true,
+        "final_cm": 4.894959319474951,
+        "wall_s": 214.85379815998022,
+        "planning_s": 123.27439418795984
+      },
+      {
+        "repeat": "b",
+        "success": true,
+        "final_cm": 4.894959319474951,
+        "wall_s": 214.95238441199763,
+        "planning_s": 123.37083438399713
+      }
+    ],
+    "identical": true,
+    "comparison": {
+      "poses": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "joints": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_rewards": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_total_reward": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_disc_return": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_gamma": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_success": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_sim_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_blocking_converged": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_blocking_residual_m": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_guard_active": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_guard_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_margin_observed": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_margin_min_rad": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_target_workspace_clipped": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_target_workspace_clip_m": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_workspace_clipped_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_position_norm_clipped_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_distance_to_goal": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_d0": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_reward": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "commanded_actions": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "goal_img_0.png": {
+        "identical": true
+      },
+      "goal_img_1.png": {
+        "identical": true
+      },
+      "scene.json": {
+        "identical": true
+      }
+    }
+  },
+  {
+    "seed": 17,
+    "episodes": [
+      {
+        "repeat": "a",
+        "success": true,
+        "final_cm": 1.1351891886634504,
+        "wall_s": 212.39785036401008,
+        "planning_s": 122.93933215001016
+      },
+      {
+        "repeat": "b",
+        "success": true,
+        "final_cm": 1.1351891886634504,
+        "wall_s": 207.4426254799764,
+        "planning_s": 116.46408543598955
+      }
+    ],
+    "identical": true,
+    "comparison": {
+      "poses": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "joints": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_rewards": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_total_reward": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_disc_return": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_gamma": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_success": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_sim_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_blocking_converged": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_blocking_residual_m": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_guard_active": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_guard_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_margin_observed": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_margin_min_rad": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_target_workspace_clipped": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_target_workspace_clip_m": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_workspace_clipped_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_position_norm_clipped_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_distance_to_goal": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_d0": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_reward": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "commanded_actions": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "goal_img_0.png": {
+        "identical": true
+      },
+      "goal_img_1.png": {
+        "identical": true
+      },
+      "scene.json": {
+        "identical": true
+      }
+    }
+  },
+  {
+    "seed": 18,
+    "episodes": [
+      {
+        "repeat": "a",
+        "success": true,
+        "final_cm": 2.4996315120700072,
+        "wall_s": 196.31160124699818,
+        "planning_s": 116.19097232798231
+      },
+      {
+        "repeat": "b",
+        "success": true,
+        "final_cm": 2.4996315120700072,
+        "wall_s": 196.86645847497857,
+        "planning_s": 116.37731052099844
+      }
+    ],
+    "identical": true,
+    "comparison": {
+      "poses": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "joints": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_rewards": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_total_reward": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_disc_return": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_gamma": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_success": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_sim_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_blocking_converged": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_blocking_residual_m": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_guard_active": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_guard_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_margin_observed": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_margin_min_rad": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_target_workspace_clipped": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_target_workspace_clip_m": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_workspace_clipped_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_position_norm_clipped_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_distance_to_goal": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_d0": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_reward": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "commanded_actions": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "goal_img_0.png": {
+        "identical": true
+      },
+      "goal_img_1.png": {
+        "identical": true
+      },
+      "scene.json": {
+        "identical": true
+      }
+    }
+  },
+  {
+    "seed": 19,
+    "episodes": [
+      {
+        "repeat": "a",
+        "success": true,
+        "final_cm": 4.422602482203358,
+        "wall_s": 216.30471173700062,
+        "planning_s": 123.8982778689824
+      },
+      {
+        "repeat": "b",
+        "success": true,
+        "final_cm": 4.422602482203358,
+        "wall_s": 214.89732791099232,
+        "planning_s": 123.29052717704326
+      }
+    ],
+    "identical": true,
+    "comparison": {
+      "poses": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "joints": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_rewards": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_total_reward": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_disc_return": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_gamma": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_success": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_sim_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_blocking_converged": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_blocking_residual_m": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_guard_active": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_guard_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_margin_observed": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_joint_margin_min_rad": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_target_workspace_clipped": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_target_workspace_clip_m": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_workspace_clipped_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_position_norm_clipped_steps": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_distance_to_goal": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_d0": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "env_info_reach_reward": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "commanded_actions": {
+        "identical": true,
+        "max_abs_difference": 0.0
+      },
+      "goal_img_0.png": {
+        "identical": true
+      },
+      "goal_img_1.png": {
+        "identical": true
+      },
+      "scene.json": {
+        "identical": true
+      }
+    }
+  }
+]

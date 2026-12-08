@@ -1,0 +1,20 @@
+{
+  "a": {
+    "episodes": 10,
+    "successes": 8,
+    "mean_final_goal_pose_cm": 6.153913917261916,
+    "mean_final_env_target_cm": 7.296332318157681,
+    "median_final_goal_pose_cm": 3.134757475400556,
+    "mean_episode_s": 208.35081517160287,
+    "total_minutes": 34.725135861933815
+  },
+  "b": {
+    "episodes": 10,
+    "successes": 8,
+    "mean_final_goal_pose_cm": 6.153913917261916,
+    "mean_final_env_target_cm": 7.296332318157681,
+    "median_final_goal_pose_cm": 3.134757475400556,
+    "mean_episode_s": 207.00012477949204,
+    "total_minutes": 34.50002079658201
+  }
+}

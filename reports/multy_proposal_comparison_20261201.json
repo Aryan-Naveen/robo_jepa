@@ -1,0 +1,40 @@
+{
+  "seed": 20261201,
+  "n": 200000,
+  "condition": "initial zero-mean isotropic proposal only; later CEM updates differ",
+  "results": [
+    {
+      "setting": "Multy legacy scale0.1",
+      "axis_std_cm_before_clip": [
+        2.893136211580766,
+        2.8892719225201797,
+        4.082221335738849
+      ],
+      "mean_norm_cm_before_clip": 5.003505242087111,
+      "fraction_clipped": 0.0,
+      "mean_norm_cm_after_clip": 5.003505242087111
+    },
+    {
+      "setting": "Our Gaussian std0.07",
+      "axis_std_cm_before_clip": [
+        6.988652513439147,
+        6.994969480848365,
+        7.009708280027644
+      ],
+      "mean_norm_cm_before_clip": 11.1663360591999,
+      "fraction_clipped": 0.400655,
+      "mean_norm_cm_after_clip": 9.634807704662137
+    },
+    {
+      "setting": "Our Gaussian std0.1",
+      "axis_std_cm_before_clip": [
+        10.005686221287977,
+        10.02585525234493,
+        9.986131988672112
+      ],
+      "mean_norm_cm_before_clip": 15.960739303539823,
+      "fraction_clipped": 0.694955,
+      "mean_norm_cm_after_clip": 10.94890371907741
+    }
+  ]
+}

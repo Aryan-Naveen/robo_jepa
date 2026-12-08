@@ -1,0 +1,16 @@
+[
+  {
+    "seed": 20,
+    "100m_success": false,
+    "1b_success": false,
+    "100m_final_cm": 34.71188338727827,
+    "1b_final_cm": 34.87067413216083
+  },
+  {
+    "seed": 21,
+    "100m_success": false,
+    "1b_success": false,
+    "100m_final_cm": 36.014831414279065,
+    "1b_final_cm": 36.11182084317017
+  }
+]

@@ -1,0 +1,28 @@
+{
+  "status": {
+    "running": false,
+    "phase": "superseded_by_fixed_9cm",
+    "candidate": "below_07",
+    "model": "1b",
+    "seed": 10,
+    "started_epoch": 1796156992.4946294,
+    "note": "User requested more episodes at9cm; 7cm episode interrupted, excluded from success-rate calculations."
+  },
+  "cells": [
+    {
+      "phase": "screen",
+      "candidate": "below_07",
+      "model": "100m",
+      "n": 1,
+      "successes": 1,
+      "seeds": [
+        10
+      ],
+      "mean_goal_cm": 1.6117268716312299,
+      "median_goal_cm": 1.6117268716312299,
+      "mean_env_target_cm": 1.61013899317815,
+      "mean_wall_s": 110.02637940700515,
+      "total_minutes": 1.8337729901167525
+    }
+  ]
+}

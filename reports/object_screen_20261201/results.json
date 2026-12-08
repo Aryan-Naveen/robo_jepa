@@ -1,0 +1,49 @@
+{
+  "status": "finished; coverage limited by original budget",
+  "episodes": [
+    {
+      "candidate": "Toaster",
+      "phase": "object_screen",
+      "model": "100m",
+      "seed": 20,
+      "success": true,
+      "final_cm": 0.41806095768663,
+      "env_target_cm": 4.275301139571005,
+      "wall_s": 98.85399034098373,
+      "source": "/home/aryannav/mit/courses/fall2026/robojepa/robo_jepa/outputs/object_screen_20261201/Toaster/100m/seed_00020/trial_00020/metrics.json"
+    },
+    {
+      "candidate": "Toaster",
+      "phase": "object_screen",
+      "model": "1b",
+      "seed": 20,
+      "success": true,
+      "final_cm": 0.738890884255414,
+      "env_target_cm": 4.668005927934332,
+      "wall_s": 203.8329603940074,
+      "source": "/home/aryannav/mit/courses/fall2026/robojepa/robo_jepa/outputs/object_screen_20261201/Toaster/1b/seed_00020/trial_00020/metrics.json"
+    },
+    {
+      "candidate": "StandMixer",
+      "phase": "object_screen",
+      "model": "100m",
+      "seed": 20,
+      "success": false,
+      "final_cm": 34.491375629323166,
+      "env_target_cm": 34.56096131107446,
+      "wall_s": 109.37086868201732,
+      "source": "/home/aryannav/mit/courses/fall2026/robojepa/robo_jepa/outputs/object_screen_20261201/StandMixer/100m/seed_00020/trial_00020/metrics.json"
+    },
+    {
+      "candidate": "StandMixer",
+      "phase": "object_screen",
+      "model": "1b",
+      "seed": 20,
+      "success": true,
+      "final_cm": 1.5074391359529251,
+      "env_target_cm": 1.517140103714632,
+      "wall_s": 196.47468645399204,
+      "source": "/home/aryannav/mit/courses/fall2026/robojepa/robo_jepa/outputs/object_screen_20261201/StandMixer/1b/seed_00020/trial_00020/metrics.json"
+    }
+  ]
+}

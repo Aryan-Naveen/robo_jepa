@@ -1,0 +1,77 @@
+{
+  "status": {
+    "running": false,
+    "phase": "superseded_by_std01",
+    "candidate": "below_09",
+    "model": "1b",
+    "seed": 16,
+    "started_epoch": 1796156674.047279,
+    "note": "No further 0.07 episodes scheduled; already-running seed16 1B finishes independently."
+  },
+  "cells": [
+    {
+      "phase": "screen",
+      "candidate": "below_07",
+      "model": "100m",
+      "n": 2,
+      "successes": 2,
+      "seeds": [
+        10,
+        16
+      ],
+      "mean_goal_cm": 3.3605698792378793,
+      "median_goal_cm": 3.3605698792378793,
+      "mean_env_target_cm": 4.852085176186658,
+      "mean_wall_s": 110.29752926999936,
+      "total_minutes": 3.6765843089999786
+    },
+    {
+      "phase": "screen",
+      "candidate": "below_07",
+      "model": "1b",
+      "n": 2,
+      "successes": 2,
+      "seeds": [
+        10,
+        16
+      ],
+      "mean_goal_cm": 3.149821470957872,
+      "median_goal_cm": 3.149821470957872,
+      "mean_env_target_cm": 4.719500003985083,
+      "mean_wall_s": 208.39061205899634,
+      "total_minutes": 6.946353735299878
+    },
+    {
+      "phase": "screen",
+      "candidate": "below_09",
+      "model": "100m",
+      "n": 2,
+      "successes": 1,
+      "seeds": [
+        10,
+        16
+      ],
+      "mean_goal_cm": 4.837800565712371,
+      "median_goal_cm": 4.837800565712371,
+      "mean_env_target_cm": 6.074121795918842,
+      "mean_wall_s": 108.29411258849723,
+      "total_minutes": 3.6098037529499076
+    },
+    {
+      "phase": "screen",
+      "candidate": "below_09",
+      "model": "1b",
+      "n": 2,
+      "successes": 2,
+      "seeds": [
+        10,
+        16
+      ],
+      "mean_goal_cm": 1.2239910282185447,
+      "median_goal_cm": 1.2239910282185447,
+      "mean_env_target_cm": 2.0895927470302054,
+      "mean_wall_s": 206.49123930900532,
+      "total_minutes": 6.883041310300177
+    }
+  ]
+}
