@@ -81,3 +81,9 @@ zsh robot_joey/run_confirmed_loop.zsh --automatic --after-plan "${last_plan:?}" 
 Each step saves `prediction.pt` with the pre-move patch grid, the predicted grid one action ahead, and the selected action. Once Joey reports the corresponding plan done, the loop captures `after.png` and timestamp-matched arm feedback in `after.json` before the next proposal. It encodes that image with the same encoder and saves the observed grid and per-patch mean absolute error in `outcome.pt`. A completed pair has a `comparison.json`. A hold, interruption, or failure can leave a prediction without a paired outcome.
 
 At the bin corner, compare commanded and measured XYZ first. Then compare `latent_mae` with `unchanged_frame_mae`, the error from using the pre-move latent as the prediction. Lower model error means the predictor beat that baseline for that frame. Inspect the patch errors around the gripper and rim as well; a frame-wide average includes stationary background.
+
+### Compare the two heads
+
+Run one trial at a time after resetting the scene. In the step 3 command append `--head progress` for the original scalar progress head or `--head offset` for the goal-offset head. Include `--record-latents` for both. Each proposal records the head and checkpoint. The default is `progress`.
+
+The progress head uses the first camera image of this workstation run as the fixed start. Its objective is negative goal-latent L1 plus 0.2 times progress. The offset head takes the predicted and goal images and estimates remaining XYZ displacement in metres. Its upstream default objective is negative goal-latent L1 minus offset magnitude, with unit weights and zero extra height penalty. Its architecture has no start-image input. Both modes replan from the latest camera and arm state with the same goal and CEM settings.

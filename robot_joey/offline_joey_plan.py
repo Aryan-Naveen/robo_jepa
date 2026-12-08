@@ -9,6 +9,7 @@ from PIL import Image
 from app.robo_jepa.world_model import WorldModel, WorldModelState
 from app.robo_jepa.mpc import mpc_utils
 from experiments.planner_cem import Scorer
+from scripts.finetuning.goal_offset_head import OffsetHead, OffsetObjective, load_head as load_offset_head
 from scripts.finetuning.progress_head import ProgressObjective, load_head
 
 
@@ -17,10 +18,14 @@ CEM_CANDIDATES = 64
 CEM_BATCH_SIZE = 4
 
 
-def load_model(checkpoint):
+HEAD_FILES = {'progress': 'progress_head.pt', 'offset': 'goal_offset_head.pt'}
+
+
+def load_model(checkpoint, head_type='progress'):
     wm = WorldModel.load_pretrained(str(checkpoint), load_decoder=False, device='cuda')
     wm.eval()
-    head = load_head(checkpoint / 'progress_head.pt')
+    loader = load_offset_head if head_type == 'offset' else load_head
+    head = loader(checkpoint / HEAD_FILES[head_type])
     def encode(path):
         with Image.open(path) as image:
             rgb = np.asarray(image.convert('RGB'))
@@ -29,14 +34,17 @@ def load_model(checkpoint):
     return wm, head, encode
 
 
-def plan(model, image, pose, goal_features, seed, *, latent_dir=None):
+def plan(model, image, pose, goal_features, seed, *, start_features=None, latent_dir=None):
     wm, head, encode = model
     np.random.seed(seed)
     torch.manual_seed(seed)
     with torch.inference_mode(), torch.autocast("cuda", dtype=torch.bfloat16):
         current = encode(image)
         goal = goal_features if goal_features is not None else current
-        objective = ProgressObjective(head, current, 0.2)
+        if isinstance(head, OffsetHead):
+            objective = OffsetObjective(head)
+        else:
+            objective = ProgressObjective(head, current if start_features is None else start_features, 0.2)
         state = WorldModelState.from_features(current.cpu(), states=torch.tensor(pose).float().reshape(1,1,7),
                     view_map=torch.tensor([[3]]), embodiment_ids=torch.tensor([[list(wm.model.embodiment_list).index('franka')]]))
         _, means, _ = mpc_utils.cem(wm, state, goal, rollout=CEM_HORIZON, cem_steps=3,
@@ -61,6 +69,8 @@ def plan(model, image, pose, goal_features, seed, *, latent_dir=None):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--checkpoint', type=Path, required=True)
+    p.add_argument('--head', choices=HEAD_FILES, default='progress')
+    p.add_argument('--start-image', type=Path, help='Trial start frame for the progress head (defaults to the input image)')
     p.add_argument('--image', type=Path, required=True)
     p.add_argument('--goal', type=Path)
     p.add_argument('--state', nargs=7, type=float, metavar=('X','Y','Z','RX','RY','RZ','CLOSED'))
@@ -74,13 +84,16 @@ def main():
     pose = args.state if args.state is not None else [0.30, 0., 0.25, 0., 0., 0., 1.]
     if not np.isfinite(pose).all() or not 0 <= pose[-1] <= 1:
         p.error('invalid state: expected finite xyz/euler and closedness in [0,1]')
-    model = load_model(args.checkpoint)
+    model = load_model(args.checkpoint, args.head)
     with torch.inference_mode():
         goal = model[2](args.goal) if args.goal else None
-    candidate, scores = plan(model, args.image, pose, goal, args.seed)
+    with torch.inference_mode(), torch.autocast('cuda', dtype=torch.bfloat16):
+        start = model[2](args.start_image) if args.start_image and args.head == 'progress' else None
+    candidate, scores = plan(model, args.image, pose, goal, args.seed, start_features=start)
     report = dict(image=str(args.image), goal=str(args.goal or args.image),
                   goal_source='supplied' if args.goal else 'same observation (diagnostic)',
                   state=pose, state_source=args.state_source if args.state else 'synthetic (diagnostic)',
+                  head=args.head, progress_start_image=str(args.start_image or args.image) if args.head == 'progress' else None,
                   checkpoint=str(args.checkpoint), seed=args.seed, frame='base_link',
                   plan_xyz_m=candidate[:,:3].tolist(), score_plan=scores[0].item(), score_hold=scores[1].item(),
                   cem_first_delta_m=candidate[0,:3].tolist(),

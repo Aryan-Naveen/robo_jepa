@@ -11,7 +11,7 @@ import tempfile
 import time
 
 import torch
-from robot_joey.offline_joey_plan import load_model, plan
+from robot_joey.offline_joey_plan import HEAD_FILES, load_model, plan
 
 # Read the installed controller's own per-process log. Keying on PID prevents
 # mistaking a previous process's plan ID for the current run's plan.
@@ -99,8 +99,12 @@ def main():
     limit.add_argument('--max-steps',type=int,default=10)
     limit.add_argument('--episode',action='store_true',help='Continue until hold, operator stop, or failure')
     p.add_argument('--checkpoint',type=Path,default=Path('../checkpoints/joey-finetune'))
+    p.add_argument('--head', choices=HEAD_FILES, default='progress')
+    p.add_argument('--progress-start-image', type=Path, help='Original trial-start frame when continuing a progress-head episode')
     p.add_argument('--goal',type=Path,default=Path('../runs/joey_live/demo_001_goal.png'))
     args=p.parse_args()
+    if args.progress_start_image and (args.head != 'progress' or not args.progress_start_image.is_file()):
+        p.error('--progress-start-image requires the progress head and an existing image')
     if args.max_steps<1: p.error('max-steps must be positive')
     root=Path('../runs/joey_live')
     lock=(root/'.confirmed-loop.lock').open('a')
@@ -112,19 +116,29 @@ def main():
     if not fresh and history[-1:] != [f'plan {args.after_plan} done']:
         raise RuntimeError('Specified plan is not the latest completed controller event')
     ros_env = dict(os.environ, PYTHONPATH=os.environ["JOEY_ROS_PYTHONPATH"])
-    model=load_model(args.checkpoint)
+    print(f'Planning head: {args.checkpoint / HEAD_FILES[args.head]}', flush=True)
+    model=load_model(args.checkpoint, args.head)
     with torch.inference_mode():
         goal=model[2](args.goal)
+    start_features = None
     for i in (count(1) if args.episode else range(1,args.max_steps+1)):
         d=run/f'step_{i:03}'
         d.mkdir()
         subprocess.run(['/usr/bin/python3','-m','robot_joey.capture_arm_frame',str(d/'current.png')],env=ros_env,check=True)
         obs=json.loads((d/'current.json').read_text())
-        candidate,scores=plan(model,d/'current.png',obs['state'],goal,7,latent_dir=d if args.record_latents else None)
+        if args.head == 'progress' and start_features is None:
+            with torch.inference_mode(), torch.autocast("cuda", dtype=torch.bfloat16):
+                start_features = model[2](args.progress_start_image or d/'current.png')
+        candidate,scores=plan(model,d/'current.png',obs['state'],goal,7,
+                              start_features=start_features, latent_dir=d if args.record_latents else None)
         advance=bool(scores[0]>scores[1])
         delta=candidate[0,:3].tolist() if advance else [0.,0.,0.]
         report=dict(first_delta_m=delta, score_plan=scores[0].item(),score_hold=scores[1].item(),
-                    frame='base_link',goal=str(args.goal),expected_plan_id=args.after_plan+i)
+                    frame='base_link',goal=str(args.goal),head=args.head,
+                    head_checkpoint=str(args.checkpoint / HEAD_FILES[args.head]),
+                    progress_start_image=os.path.relpath(args.progress_start_image or run/'step_001/current.png', d)
+                    if args.head == 'progress' else None,
+                    expected_plan_id=args.after_plan+i)
         (d/'proposal.json').write_text(json.dumps(report,indent=2))
         if not advance:
             print('Model selected hold. Loop finished.',flush=True)
