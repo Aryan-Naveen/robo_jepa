@@ -8,6 +8,7 @@ import torch
 from PIL import Image
 from app.robo_jepa.world_model import WorldModel, WorldModelState
 from app.robo_jepa.mpc import mpc_utils
+from experiments.cascade_planner import cascade_cem
 from experiments.planner_cem import Scorer
 from scripts.finetuning.goal_offset_head import OffsetHead, OffsetObjective, load_head as load_offset_head
 from scripts.finetuning.progress_head import ProgressObjective, load_head
@@ -21,9 +22,13 @@ CEM_BATCH_SIZE = 4
 HEAD_FILES = {'progress': 'progress_head.pt', 'offset': 'goal_offset_head.pt'}
 
 
-def load_model(checkpoint, head_type='progress'):
+def load_model(checkpoint, head_type='progress', *, calib_stats=None, smooth_alpha=0.7):
     wm = WorldModel.load_pretrained(str(checkpoint), load_decoder=False, device='cuda')
     wm.eval()
+    if calib_stats is not None:
+        from experiments.quant import apply_variant
+        quant = apply_variant(wm.transition_model, 'w8a8_smooth', smooth_alpha, calib_stats)
+        print(f'Target SmoothQuant: {quant}', flush=True)
     loader = load_offset_head if head_type == 'offset' else load_head
     head = loader(checkpoint / HEAD_FILES[head_type])
     def encode(path):
@@ -34,7 +39,15 @@ def load_model(checkpoint, head_type='progress'):
     return wm, head, encode
 
 
-def plan(model, image, pose, goal_features, seed, *, start_features=None, latent_dir=None):
+def load_draft(path):
+    # Joey starts each search from uncached features produced by the shared encoder.
+    draft = WorldModel.load_pretrained(str(path), load_decoder=False, load_encoder=False, device='cuda')
+    draft.eval()
+    return draft
+
+
+def plan(model, image, pose, goal_features, seed, *, start_features=None, latent_dir=None,
+         draft=None, rescore=16):
     wm, head, encode = model
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -47,11 +60,18 @@ def plan(model, image, pose, goal_features, seed, *, start_features=None, latent
             objective = ProgressObjective(head, current if start_features is None else start_features, 0.2)
         state = WorldModelState.from_features(current.cpu(), states=torch.tensor(pose).float().reshape(1,1,7),
                     view_map=torch.tensor([[3]]), embodiment_ids=torch.tensor([[list(wm.model.embodiment_list).index('franka')]]))
-        _, means, _ = mpc_utils.cem(wm, state, goal, rollout=CEM_HORIZON, cem_steps=3,
+        search = mpc_utils.cem
+        search_kwargs = {}
+        if draft is not None:
+            if not 2 <= rescore <= CEM_CANDIDATES:
+                raise ValueError(f'rescore must be between 2 and {CEM_CANDIDATES}')
+            search = cascade_cem
+            search_kwargs = dict(draft=draft, draft_state=state, rescore=rescore)
+        _, means, _ = search(wm, state, goal, rollout=CEM_HORIZON, cem_steps=3,
                 samples=CEM_BATCH_SIZE, num_batches=CEM_CANDIDATES // CEM_BATCH_SIZE,
                 cutoff=.75, maxnorm=.02, robot_init_std=.01, translation_only=True, use_gripper=False,
                 proposal_distribution='gaussian', final_selection='best', stage_cost_weight=.5,
-                objective=objective, device='cuda', use_cache=True)
+                objective=objective, device='cuda', use_cache=True, **search_kwargs)
         plan = means[-1].cpu().float()
         scorer = Scorer(wm, state, goal, objective, CEM_HORIZON, 1, 'cuda', True, stage_cost_weight=.5)
         features = [] if latent_dir is not None else None
@@ -69,6 +89,10 @@ def plan(model, image, pose, goal_features, seed, *, start_features=None, latent
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--checkpoint', type=Path, required=True)
+    p.add_argument('--calib-stats', type=Path, help='Apply W8A8 SmoothQuant to the target using these activation statistics')
+    p.add_argument('--smooth-alpha', type=float, default=0.7)
+    p.add_argument('--draft-checkpoint', type=Path)
+    p.add_argument('--rescore', type=int, default=16)
     p.add_argument('--head', choices=HEAD_FILES, default='progress')
     p.add_argument('--start-image', type=Path, help='Trial start frame for the progress head (defaults to the input image)')
     p.add_argument('--image', type=Path, required=True)
@@ -84,12 +108,14 @@ def main():
     pose = args.state if args.state is not None else [0.30, 0., 0.25, 0., 0., 0., 1.]
     if not np.isfinite(pose).all() or not 0 <= pose[-1] <= 1:
         p.error('invalid state: expected finite xyz/euler and closedness in [0,1]')
-    model = load_model(args.checkpoint, args.head)
+    model = load_model(args.checkpoint, args.head, calib_stats=args.calib_stats, smooth_alpha=args.smooth_alpha)
     with torch.inference_mode():
         goal = model[2](args.goal) if args.goal else None
     with torch.inference_mode(), torch.autocast('cuda', dtype=torch.bfloat16):
         start = model[2](args.start_image) if args.start_image and args.head == 'progress' else None
-    candidate, scores = plan(model, args.image, pose, goal, args.seed, start_features=start)
+    draft = load_draft(args.draft_checkpoint) if args.draft_checkpoint else None
+    candidate, scores = plan(model, args.image, pose, goal, args.seed, start_features=start,
+                             draft=draft, rescore=args.rescore)
     report = dict(image=str(args.image), goal=str(args.goal or args.image),
                   goal_source='supplied' if args.goal else 'same observation (diagnostic)',
                   state=pose, state_source=args.state_source if args.state else 'synthetic (diagnostic)',
@@ -99,7 +125,10 @@ def main():
                   cem_first_delta_m=candidate[0,:3].tolist(),
                   selected='cem' if scores[0] > scores[1] else 'hold',
                   first_delta_m=candidate[0,:3].tolist() if scores[0] > scores[1] else [0., 0., 0.],
-                  published=False)
+                  calib_stats=str(args.calib_stats) if args.calib_stats else None,
+                    smooth_alpha=args.smooth_alpha if args.calib_stats else None,
+                    draft_checkpoint=str(args.draft_checkpoint) if draft is not None else None,
+                  rescore=args.rescore if draft is not None else None, published=False)
     result = json.dumps(report, indent=2, allow_nan=False)
     args.output.write_text(result+'\n')
     print(result)

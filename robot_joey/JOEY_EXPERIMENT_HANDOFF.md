@@ -136,3 +136,11 @@ joey-drop
 ```
 
 The command requests a 100 mm opening from the right follower, using only the gripper joint. It uses the step 1 Wi-Fi profile when present. The command waits for a ROS subscriber and times out after 15 seconds. Check the release visually.
+
+For a rotated release, stop the workstation loop, wait for the last move to finish, and leave Joey in FOLLOW. The operator can then run `joey-rotate-drop` in workstation Zsh. This requests a MoveIt plan with joint 6 at its measured angle minus 20° (clamped to its configured lower limit) and all other joints at their measured angles. Successful execution and feedback within 1° of every target are required before the right gripper opens. The workspace trial lock gives exit code 75 if a loop owns it.
+
+```zsh
+alias joey-rotate-drop='/home/multyxu/course/tinyml_jepa_ws/robot_jepa_team/robot_joey/rotate_drop.zsh'
+```
+
+The workstation wrapper calls `/home/agilex/multy/robojepa_connectivity/rotate_drop.py` on Joey. Deploy the matching copy from this directory when updating the command.

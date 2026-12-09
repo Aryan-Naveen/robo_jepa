@@ -2,6 +2,7 @@
 import argparse
 from collections import deque
 import json
+import sys
 from pathlib import Path
 import time
 
@@ -22,6 +23,8 @@ def stamp(msg):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--wait-for-streams', action='store_true',
+                        help='Keep subscriptions open on timeout and wait for a fresh matching observation')
     args = parser.parse_args()
     rclpy.init()
     node = rclpy.create_node('joey_paired_capture')
@@ -32,7 +35,17 @@ def main():
     node.create_subscription(JointState, '/nero_right/puppet/joint_states', lambda msg: joints.append(msg), qos_profile_sensor_data)
     try:
         deadline = time.monotonic() + 40
-        while time.monotonic() < deadline:
+        while True:
+            if time.monotonic() >= deadline:
+                status = (f'No match within 20 ms in the last 40 s: buffered images={len(images)}, '
+                          f'TCP={len(poses)}, joints={len(joints)}')
+                if not args.wait_for_streams:
+                    raise SystemExit(status)
+                print(f'{status}. Waiting for fresh data for {args.output}; Ctrl-C to stop.',
+                      file=sys.stderr, flush=True)
+                for buf in (images, poses, joints):
+                    buf.clear()
+                deadline = time.monotonic() + 40
             rclpy.spin_once(node, timeout_sec=.05)
             for image in reversed(images):
                 t = stamp(image)
@@ -55,7 +68,6 @@ def main():
                 args.output.with_suffix('.json').write_text(json.dumps(meta,indent=2))
                 print(meta)
                 return
-        raise SystemExit(f'No match within 20 ms: buffered images={len(images)}, TCP={len(poses)}, joints={len(joints)}')
     finally:
         node.destroy_node()
         rclpy.shutdown()
