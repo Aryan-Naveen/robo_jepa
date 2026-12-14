@@ -101,10 +101,12 @@ class LongHorizonFirst60(unittest.TestCase):
         self.assertAlmostEqual(self.rows["Distilled 22M alone"]["s_per_decision"], 4.97, places=2)
         self.assertEqual(self.rows["Distilled 22M alone"]["note"], rt.NOT_RETIMED)
 
-    def test_the_drafter_with_the_1b_was_not_timed_at_this_horizon(self):
-        for name in ("Released 22M + 1B", "Distilled 22M + 1B"):
-            self.assertIsNone(self.rows[name]["s_per_decision"])
-            self.assertEqual(self.rows[name]["note"], "not timed")
+    def test_the_drafter_with_the_1b(self):
+        released, distilled = self.rows["Released 22M + 1B"], self.rows["Distilled 22M + 1B"]
+        self.assertAlmostEqual(released["s_per_decision"], 23.45, places=2)
+        self.assertEqual(released["note"], "")
+        self.assertEqual(distilled["s_per_decision"], released["s_per_decision"])
+        self.assertEqual(distilled["note"], rt.NOT_RETIMED)
 
 
 class HeldOutObstacle(unittest.TestCase):
@@ -119,11 +121,30 @@ class HeldOutObstacle(unittest.TestCase):
         self.assertEqual({alone["note"], with_1b["note"]}, {rt.NOT_RETIMED})
 
 
+class LongHorizonTimes(unittest.TestCase):
+    """The long-horizon episodes in planner_times_4090.json (one episode each, seed 0)."""
+
+    def setUp(self):
+        import json
+        self.t = json.loads((rt.DATA / "planner_times_4090.json").read_text())["long_horizon"]
+
+    def test_drafter_with_the_1b_calls_the_1b_on_a_quarter_of_the_candidates(self):
+        alone, both = self.t["hard_1b_n0128"], self.t["hard_22m_1b_n0128"]
+        self.assertEqual((alone["target_calls"], both["draft_calls"], both["target_calls"]), (2571, 2571, 651))
+        self.assertAlmostEqual(both["total_s"] / 12, both["s_per_decision"], places=2)  # 12 decisions per episode
+
+    def test_rope_fast_path_gives_the_same_episode(self):
+        both, keys = self.t["hard_22m_1b_n0128"], self.t["hard_22m_1b_n0128_rope_keys"]
+        self.assertTrue(keys["identical_to_reference"])
+        self.assertEqual(keys["final_cm"], both["final_cm"])
+        self.assertLess(keys["s_per_decision"], both["s_per_decision"])
+
+
 class Render(unittest.TestCase):
     def test_markdown_holds_every_table_and_the_headline(self):
         text = rt.render()
         for needle in ("3.8x", "| 1B alone | 4.66 | 112 of 150 |", "Hadamard, offline + online", "64.8%",
-                       "| Released 22M + 1B |  | 19 of 60 | not timed |", "| 1B alone | 74.20 | 33 of 60 |",
+                       "| Released 22M + 1B | 23.45 | 19 of 60 |  |", "| 1B alone | 74.20 | 33 of 60 |",
                        "| Distilled 22M alone | 0.31 | 108 of 150 |"):
             self.assertIn(needle, text)
 

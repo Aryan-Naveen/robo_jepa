@@ -267,6 +267,32 @@
    "final_cm": 0.328104,
    "peak_gib": 17.13,
    "identical_to_reference": true
+  },
+  "hard_22m_1b_n0128": {
+   "s_per_decision": 23.45,
+   "total_s": 281.39,
+   "target_calls": 651,
+   "target_ms": 342.3,
+   "draft_calls": 2571,
+   "draft_ms": 22.4,
+   "final_cm": 0.7778,
+   "peak_gib": 19.01,
+   "rescore": 32,
+   "measured": "13 Dec 2026"
+  },
+  "hard_22m_1b_n0128_rope_keys": {
+   "s_per_decision": 20.0,
+   "total_s": 239.96,
+   "target_calls": 651,
+   "target_ms": 305.6,
+   "draft_calls": 2571,
+   "draft_ms": 15.4,
+   "final_cm": 0.7778,
+   "peak_gib": 19.02,
+   "rescore": 32,
+   "measured": "13 Dec 2026",
+   "identical_to_reference": true,
+   "reference": "hard_22m_1b_n0128"
   }
  }
 }

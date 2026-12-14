@@ -24,9 +24,9 @@ RECIPES = [("no transform", "w8a8_fused+sage"), ("diagonal, offline", "w8a8_smoo
            ("diagonal, offline + online", "w8a8_smoothboth+sage"), ("Hadamard, offline", "quarot_w8a8_fused_offline+sage"),
            ("Hadamard, offline + online", "quarot_w8a8_fused+sage")]
 
-# Planner rows: (name, episode in planner_times_4090.json or None when that planner was not timed, arm in the
-# outcome file, note). Distillation changes only the drafter's weights, so a distilled drafter is not timed again: its
-# rows carry the time of the same planner with the released 22M.
+# Planner rows: (name, episode in planner_times_4090.json, arm in the outcome file, note). Distillation changes only
+# the drafter's weights, so a distilled drafter is not timed again: its rows carry the time of the same planner with
+# the released 22M.
 NOT_RETIMED = "not retimed: distillation changes only the weights"
 PLANNERS = [("1B alone", "1b_n0064", "1B alone, N = 64", ""),  # short_horizon_outcomes.json
             ("W8A8 1B alone, RoPE fast path", "1bquarot_n0064_rope_keys", "W8A8 QuaRot 1B alone, N = 64", ""),
@@ -39,9 +39,9 @@ PLANNERS = [("1B alone", "1b_n0064", "1B alone, N = 64", ""),  # short_horizon_o
 BASELINE, COMBINED = PLANNERS[0][0], PLANNERS[-1][0]
 LONG_60 = [("1B alone", "hard_1b_n0128", "1B alone, N = 128", ""),  # long_horizon_outcomes_first60.json
            ("Released 22M alone", "hard_22m_n0128", "22M alone", ""),
-           ("Released 22M + 1B", None, "22M + 1B", "not timed"),
+           ("Released 22M + 1B", "hard_22m_1b_n0128", "22M + 1B", ""),
            ("Distilled 22M alone", "hard_22m_n0128", "distilled 22M alone", NOT_RETIMED),
-           ("Distilled 22M + 1B", None, "distilled 22M + 1B", "not timed")]
+           ("Distilled 22M + 1B", "hard_22m_1b_n0128", "distilled 22M + 1B", NOT_RETIMED)]
 HELD_OUT = [("Distilled 22M alone", "22m_n0064", "22M distilled without this obstacle, alone", NOT_RETIMED),
             ("Distilled 22M + 1B", "22m_1b_n0064", "22M distilled without this obstacle + 1B", NOT_RETIMED)]
 
@@ -78,8 +78,8 @@ def calls_table(data=DATA):
 
 
 def _planner_rows(planners, timing, arms):
-    """Rows {name, s_per_decision (None when not timed), reached, episodes, note}."""
-    return [{"name": name, "s_per_decision": timing[episode]["s_per_decision"] if episode else None,
+    """Rows {name, s_per_decision, reached, episodes, note}."""
+    return [{"name": name, "s_per_decision": timing[episode]["s_per_decision"],
              "reached": arms[arm]["reached"], "episodes": arms[arm]["episodes"], "note": note}
             for name, episode, arm, note in planners]
 
@@ -140,8 +140,7 @@ def render(data=DATA):
                         ("Long horizon (N = 128, toaster), first 60 episodes", long_horizon_60_table(data))):
         out += ["", f"## {title}", "", "| Planner | s per decision | Reached | Note |", "|---|---|---|---|"]
         for r in rows:
-            seconds = "" if r["s_per_decision"] is None else f"{r['s_per_decision']:.2f}"
-            out.append(f"| {r['name']} | {seconds} | {r['reached']} of {r['episodes']} | {r['note']} |")
+            out.append(f"| {r['name']} | {r['s_per_decision']:.2f} | {r['reached']} of {r['episodes']} | {r['note']} |")
     out += ["", "## Long horizon (N = 128, toaster), 200 episodes", "", "| Planner | Reached | Runs |", "|---|---|---|"]
     for r in long_horizon_table(data):
         spread = f"mean of {r['runs']} ({r['min_pct']:.1f} to {r['max_pct']:.1f}%)" if r["runs"] > 1 else "1"
