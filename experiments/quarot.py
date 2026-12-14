@@ -201,8 +201,8 @@ def random_rotation(n, generator=None):
 # The package is a C++/CUDA extension behind a custom autograd Function, so it cannot be traced into a torch.compile
 # graph: it runs between the compiled activation (GELU * signs, one pointwise kernel) and the compiled quantize ->
 # int8 GEMM graph of the linear that reads it. The tensor fallback can be traced, and is faster inside: there the
-# activation, the transform and the linear are one max-autotune graph (`_fc2_graph`; measured on the MI325X at the
-# 1B shapes: 0.55 ms per block against 0.66 ms for the three calls one after the other).
+# activation, the transform and the linear are one max-autotune graph (`_fc2_graph`; measured at the 1B shapes:
+# 0.55 ms per block against 0.66 ms for the three calls one after the other).
 # A model folded for a kernel refuses to run without it; nothing is substituted silently.
 # RJ_HADAMARD=tensor | pow2 forces the fallback / QuaRot's recipe (to time them against each other).
 HADAMARD_STATS = {"kernel": 0, "kernel_pow2": 0, "tensor": 0}

@@ -42,6 +42,6 @@ Each script reads only files in `data/` and writes `<name>.pdf` and `<name>.png`
 
 ## Where the numbers were measured
 
-Every time is from an RTX 4090 (files ending in `_4090`). The episode outcomes were run on AMD Instinct MI325X GPUs
-with PyTorch's built-in attention, because SageAttention does not compile there ([envs/rocm](../envs/rocm/README.md)).
-The RoPE fast path is bit-identical to the reference path (`experiments/rope_check.py`), so it changes times only.
+Every time is from an RTX 4090 (files ending in `_4090`). The episode outcomes were run with PyTorch's built-in
+attention (`--attn sdpa`). The RoPE fast path is bit-identical to the reference path (`experiments/rope_check.py`), so
+it changes times only.

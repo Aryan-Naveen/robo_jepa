@@ -55,8 +55,7 @@ they stopped.
 Settings are environment variables, listed by `./reproduce.sh help`: `EPISODES=10` (per obstacle; `FULL=1` runs the
 report's 150 per planner), `LONG_EPISODES=5`, `OBSTACLES`, `DRAFT=<distilled checkpoint>`, `ATTN=sage|sdpa`, and the size of
 the distillation runs. Without a distilled drafter, `smoke`, `episodes` and `long` draft with the released 22M. On a
-Slurm cluster run a stage inside a job, for example `sbatch envs/rocm/job.sh ./reproduce.sh smoke`
-([envs/rocm](envs/rocm/README.md), which also covers AMD GPUs).
+cluster, run a stage inside a one-GPU job.
 
 Two experiments of the report are not stages of the script: the sweep over the number of candidates (the 1B alone,
 N = 2 to 256) and the drafters distilled without the obstacle they are tested on. Both use the same commands with
@@ -70,7 +69,7 @@ other options ([reference](experiments/README.md)), and their result files are i
 | [`experiments/`](experiments/) | the experiment interface (`python -m experiments` with `run`, `bench`, `cascade` and `report`), quantization, drafting, distillation, and their tests; [reference](experiments/README.md) |
 | [`experiments/studies/`](experiments/studies/) | analysis from result files: paired comparisons, sample-size sweeps, the report's tables |
 | [`report/`](report/README.md) | the result files behind the report's tables and figures, and the scripts that draw the figures |
-| [`envs/`](envs/) | checkpoint download, the episode launcher, and the setup for AMD (ROCm) GPUs and Slurm ([envs/rocm](envs/rocm/README.md)) |
+| [`envs/`](envs/) | checkpoint and DROID-holdout download, and the launcher that runs a batch of episodes |
 | `app/`, `src/`, `configs/`, `scripts/`, `docs/*.md` | the original RoboJEPA code and documentation |
 
 The sections below document the experiment interface that all of this is built on.
@@ -245,7 +244,7 @@ Success rate excludes trials that failed to execute, so check completed/requeste
 
 - [Experiment reference](experiments/README.md): task defaults, metric definitions, execution behavior, and previous results.
 - [RoPE fast path](experiments/README.md#rope-fast-path-rj_rope): `RJ_ROPE=keys` in the environment makes every predictor call faster with bit-identical output.
-- [Results behind the report](report/README.md): the result files, the figure scripts, and how each number was measured. [envs/rocm](envs/rocm/README.md) runs the repo on AMD (ROCm) GPUs and under Slurm.
+- [Results behind the report](report/README.md): the result files, the figure scripts, and how each number was measured.
 - [Historical ObstacleReach baseline](experiments/baselines/obstacle_band25_300m.json): the local 300M sample-budget ladder.
 - [Original repository](https://github.com/facebookresearch/robo_jepa): upstream research, checkpoints, and training documentation.
 - [License](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).

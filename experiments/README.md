@@ -382,8 +382,6 @@ RJ_ROPE=keys python -m experiments run --model-size 1b --samples 64 --quant quar
   plans in the time a cascade takes.
 - `python experiments/studies/module_profile.py <run dir> ...`: calls and seconds per module.
 
-Running on AMD (ROCm) GPUs and under Slurm: [envs/rocm](../envs/rocm/README.md).
-
 ## Execution and resume behavior
 
 A trial is one task seed and one episode, with task and planner RNG seeds `seed .. seed+trials-1`. Scene remains fixed unless changed with `--scene`. The planner RNG is reseeded at the first CEM call, independently of model-loading RNG consumption. A fresh simulator and planner process per trial isolates state and failures, but reloads weights. Encoder and predictor are explicitly frozen and put in eval mode. This interface supports single-GPU eager execution; larger models may need more GPU memory. Separate simultaneous runs need distinct `--port`, `--master-port`, and output directories.
