@@ -5,6 +5,7 @@
 # LICENSE file in the root directory of this source tree.
 
 import os
+from collections import OrderedDict
 
 import torch
 import torch.nn as nn
@@ -40,6 +41,65 @@ def rotate_queries_or_keys(x, pos, interleave=False):
         emb_cos = emb_cos.squeeze(-1).repeat(1, 1, 1, 2)
 
     # --
+    y = x.unflatten(-1, (-1, 2))
+    y1, y2 = y.unbind(
+        dim=-1,
+    )
+    y = torch.stack((-y2, y1), dim=-1)
+    y = y.flatten(-2)
+    return (x * emb_cos) + (y * emb_sin)
+
+
+# -- RoPE fast paths ---------------------------------------------------------------------------------------------
+# The reference path of RoPEAttention.forward (RJ_ROPE unset or "off") rebuilds the token positions and the
+# sine/cosine tables in every call of every layer and rotates every key of the attention window on every step. The
+# modes below produce the same tensors bit for bit (experiments/tests/test_rope_cache.py on small modules,
+# experiments/rope_check.py on the released checkpoints):
+#   tables  positions and tables are built once per distinct layout (a "plan") and reused by every layer and step
+#   fused   tables + one rotation over the concatenated time/height/width/view slabs instead of one per slab
+#   keys    fused + the KV cache holds rotated keys, so a step rotates the keys of its new frame only. A cache
+#           filled in this mode must be read in this mode: set the mode once per process.
+# Calls the plans cannot describe (a token mask, a tensor as the cache's first frame, the functional cache) take the
+# reference path.
+ROPE_MODES = ("off", "tables", "fused", "keys")
+ROPE_MODE = os.environ.get("RJ_ROPE", "off")
+if ROPE_MODE not in ROPE_MODES:
+    raise ValueError(f"RJ_ROPE={ROPE_MODE!r}: expected one of {ROPE_MODES}")
+ROPE_PLANS_MAX = 64  # a plan of the 1B predictor over a full 9-frame window is about 3 MB
+ROPE_STATS = {"builds": 0}
+_ROPE_PLANS = OrderedDict()
+
+
+def set_rope_mode(mode):
+    """Select the RoPE path for this process (see above) and drop the cached plans."""
+    global ROPE_MODE
+    if mode not in ROPE_MODES:
+        raise ValueError(f"RoPE mode {mode!r}: expected one of {ROPE_MODES}")
+    ROPE_MODE = mode
+    _ROPE_PLANS.clear()
+    ROPE_STATS["builds"] = 0
+
+
+def rope_tables(pos, D, dtype, device, interleave=False):
+    """The sine and cosine tables rotate_queries_or_keys builds for a slab of width D: the same operations."""
+    omega = torch.arange(D // 2, dtype=dtype, device=device)
+    omega /= D / 2.0
+    omega = 1.0 / 10000**omega  # (D/2,)
+    freq = torch.einsum("..., f -> ... f", pos, omega)  # (..., N, D/2), outer product
+    emb_sin = freq.sin()  # (..., N, D/2)
+    emb_cos = freq.cos()  # (..., N, D/2)
+    if interleave:
+        emb_sin = emb_sin.squeeze(-1).repeat_interleave(2, dim=-1)
+        emb_cos = emb_cos.squeeze(-1).repeat_interleave(2, dim=-1)
+    else:
+        emb_sin = emb_sin.squeeze(-1).repeat(1, 1, 1, 2)
+        emb_cos = emb_cos.squeeze(-1).repeat(1, 1, 1, 2)
+    return emb_sin, emb_cos
+
+
+def rope_apply(x, emb_sin, emb_cos):
+    """The rotation of rotate_queries_or_keys with given tables. Every output element is x*cos + y*sin of its own
+    pair, so rotating slabs side by side (tables concatenated along the last dimension) equals rotating each."""
     y = x.unflatten(-1, (-1, 2))
     y1, y2 = y.unbind(
         dim=-1,
@@ -296,6 +356,109 @@ class RoPEAttention(nn.Module):
             width_ids = ids - tokens_per_frame * frame_ids - tokens_per_view * view_ids - tokens_per_row * height_ids
             return frame_ids, height_ids, width_ids, view_ids
 
+    def _rope_layout(self, Nq, extra_tokens, runtime_views, runtime_grid_h, runtime_grid_w):
+        """(grid height, grid width, views, tokens per frame, tokens per step) of a call with Nq query tokens."""
+        stored_tpf = int(self.grid_height * self.grid_width * self.grid_views)
+        stored_tps = stored_tpf + extra_tokens
+        if runtime_views is not None:
+            gh = int(runtime_grid_h) if runtime_grid_h is not None else self.grid_height
+            gw = int(runtime_grid_w) if runtime_grid_w is not None else self.grid_width
+            gv = int(runtime_views)
+            tokens_per_frame = gh * gw * gv
+            tokens_per_step = tokens_per_frame + extra_tokens
+        elif Nq % stored_tps == 0:
+            tokens_per_frame = stored_tpf
+            tokens_per_step = stored_tps
+            gh, gw, gv = self.grid_height, self.grid_width, self.grid_views
+        else:
+            gh, gw, gv = self._infer_grid(Nq, extra_tokens)
+            tokens_per_frame = gh * gw * gv
+            tokens_per_step = tokens_per_frame + extra_tokens
+        return gh, gw, gv, tokens_per_frame, tokens_per_step
+
+    def _rope_plan(self, Tq, Tk, tokens_per_frame, gh, gw, gv, extra_tokens, t_off, q_dtype, k_dtype, device):
+        """Positions and sine/cosine tables of a call whose Tq query frames are the last of Tk key frames, the
+        first key frame being frame t_off: what the reference path builds from these integers, built once. The
+        tables of the time, height, width and view slabs are concatenated along the last dimension. The key holds
+        everything the tensors depend on, including the autocast state (the tables are built under it)."""
+        key = (Tq, Tk, tokens_per_frame, gh, gw, gv, extra_tokens, t_off, self.d_dim, self.h_dim, self.w_dim,
+               self.v_dim, self.grid_views != 1, self.rope_interleave, q_dtype, k_dtype, device,
+               torch.is_autocast_enabled(device.type), torch.get_autocast_dtype(device.type),
+               torch.is_inference_mode_enabled())
+        plan = _ROPE_PLANS.get(key)
+        if plan is not None:
+            _ROPE_PLANS.move_to_end(key)
+            return plan
+        ROPE_STATS["builds"] += 1
+        il = self.rope_interleave
+        mask_q = torch.arange((Tk - Tq) * tokens_per_frame, Tk * tokens_per_frame, device=device)
+        mask_k = torch.arange(int(Tk * tokens_per_frame), device=device)
+        d_q, h_q, w_q, v_q = self.separate_positions(mask_q, grid_h=gh, grid_w=gw, views=gv, extra_tokens=extra_tokens)
+        d_k, h_k, w_k, v_k = self.separate_positions(mask_k, grid_h=gh, grid_w=gw, views=gv, extra_tokens=extra_tokens)
+        if t_off != 0:
+            d_q, d_k = d_q + t_off, d_k + t_off
+        dims = [self.d_dim, self.h_dim, self.w_dim] + ([self.v_dim] if self.grid_views != 1 else [])
+
+        def tables(positions, dtype):
+            pairs = [rope_tables(p, D, dtype, device, il) for p, D in zip(positions, dims)]
+            return torch.cat([s for s, _ in pairs], dim=-1), torch.cat([c for _, c in pairs], dim=-1)
+
+        plan = {"q": tables((d_q, h_q, w_q, v_q), q_dtype), "k": tables((d_k, h_k, w_k, v_k), k_dtype),
+                "v_mask_q": v_q, "v_mask_k": v_k, "dims": dims}
+        if extra_tokens != 0:
+            e_q = torch.arange((Tk - Tq) * extra_tokens, Tk * extra_tokens, device=device) // extra_tokens
+            e_k = torch.arange(int(Tk * extra_tokens), device=device) // extra_tokens
+            if t_off != 0:
+                e_q, e_k = e_q + t_off, e_k + t_off
+            plan["q_extra"] = rope_tables(e_q, self.d_dim, q_dtype, device, il)
+            plan["k_extra"] = rope_tables(e_k, self.d_dim, k_dtype, device, il)
+        _ROPE_PLANS[key] = plan
+        while len(_ROPE_PLANS) > ROPE_PLANS_MAX:
+            _ROPE_PLANS.popitem(last=False)
+        return plan
+
+    def _rope_rotate(self, x, tables, dims, fused):
+        """Rotate the frame tokens x over the slabs `dims` (reference: one rotate_queries_or_keys per slab)."""
+        emb_sin, emb_cos = tables
+        s = emb_sin.shape[-1]
+        if fused:
+            out = [rope_apply(x[..., :s], emb_sin, emb_cos)]
+        else:
+            out, o = [], 0
+            for D in dims:
+                out.append(rope_apply(x[..., o : o + D], emb_sin[..., o : o + D], emb_cos[..., o : o + D]))
+                o += D
+        if s < x.shape[-1]:
+            out.append(x[..., s:])
+        return out[0] if len(out) == 1 else torch.cat(out, dim=-1)
+
+    def _rope_rotate_extra(self, x_extra, tables):
+        """Rotate the time slab of the extra (action, state) tokens; their other slabs pass through."""
+        return torch.cat([rope_apply(x_extra[..., : self.d_dim], *tables), x_extra[..., self.d_dim :]], dim=-1)
+
+    def _rope_rotate_new_keys(self, k, cache, cache_size, extra_tokens, layout):
+        """RJ_ROPE=keys: rotate this call's new keys before they enter the KV cache. In every branch of
+        KeyValueCache.update the new frames follow the `cache_size` frames kept, so new frame t sits at absolute
+        frame evicted + cache_size + t now and on every later step (eviction moves the slot, not the position)."""
+        gh, gw, gv, tokens_per_frame, tokens_per_step = layout
+        if k.dtype != cache.dtype:
+            raise RuntimeError(f"RJ_ROPE=keys: keys are {k.dtype} but the KV cache is {cache.dtype}; the reference "
+                               "rotates what the cache stores, so run under the cache's precision or another mode")
+        B, Hk, Nn, dH = k.shape
+        frames = Nn // tokens_per_step
+        first = cache.evicted[self.layer_id] + (cache.cache_len if cache_size is None else cache_size)
+        plan = self._rope_plan(frames, frames, tokens_per_frame, gh, gw, gv, extra_tokens, first, k.dtype, k.dtype,
+                               k.device)
+        if extra_tokens == 0:
+            return self._rope_rotate(k, plan["k"], plan["dims"], True)
+        k_ = k.reshape(B, Hk, frames, tokens_per_step, dH)
+        k, k_extra = k_[:, :, :, :-extra_tokens], k_[:, :, :, -extra_tokens:]
+        k = self._rope_rotate(k.reshape(B, Hk, frames * tokens_per_frame, dH), plan["k"], plan["dims"], True)
+        k_extra = self._rope_rotate_extra(k_extra.reshape(B, Hk, frames * extra_tokens, dH), plan["k_extra"])
+        k = torch.cat([k.reshape(B, Hk, frames, tokens_per_frame, dH),
+                       k_extra.reshape(B, Hk, frames, extra_tokens, dH)], dim=3)
+        return k.reshape(B, Hk, Nn, dH)
+
     def forward(
         self,
         x,
@@ -343,6 +506,17 @@ class RoPEAttention(nn.Module):
         k = self.k_norm(k).to(v.dtype)
 
         new_layer_cache = None
+        # RJ_ROPE=keys: this call's keys are rotated before they enter the cache, which then returns rotated keys
+        _rot_keys = (
+            ROPE_MODE == "keys"
+            and cache is not None
+            and functional_cache is None
+            and mask is None
+            and not torch.is_tensor(cache.evicted[self.layer_id])
+        )
+        if _rot_keys:
+            _layout = self._rope_layout(k.shape[2], extra_tokens, runtime_views, runtime_grid_h, runtime_grid_w)
+            k = self._rope_rotate_new_keys(k, cache, cache_size, extra_tokens, _layout)
         if functional_cache is not None:
             # Functional (mutation-free) cache path for CUDA graph compatibility.
             # functional_cache = (keys_in, values_in) for this layer,
@@ -376,6 +550,7 @@ class RoPEAttention(nn.Module):
         _, Hq, Nq, dH = q.shape
         _, Hk, Nk, _ = k.shape
 
+        _plan = None
         if mask is not None:
             mask = mask.unsqueeze(1).repeat(1, self.num_heads, 1)
             d_mask, h_mask, w_mask, v_mask = self.separate_positions(mask)
@@ -395,22 +570,9 @@ class RoPEAttention(nn.Module):
             # grid so mixed-V composes with mixed-resolution training
             # (different ranks at different crop sizes). They default to the
             # construction-time grid_height/width, preserving prior behavior.
-            stored_tpf = int(self.grid_height * self.grid_width * self.grid_views)
-            stored_tps = stored_tpf + extra_tokens
-            if runtime_views is not None:
-                gh = int(runtime_grid_h) if runtime_grid_h is not None else self.grid_height
-                gw = int(runtime_grid_w) if runtime_grid_w is not None else self.grid_width
-                gv = int(runtime_views)
-                tokens_per_frame = gh * gw * gv
-                tokens_per_step = tokens_per_frame + extra_tokens
-            elif Nq % stored_tps == 0:
-                tokens_per_frame = stored_tpf
-                tokens_per_step = stored_tps
-                gh, gw, gv = self.grid_height, self.grid_width, self.grid_views
-            else:
-                gh, gw, gv = self._infer_grid(Nq, extra_tokens)
-                tokens_per_frame = gh * gw * gv
-                tokens_per_step = tokens_per_frame + extra_tokens
+            gh, gw, gv, tokens_per_frame, tokens_per_step = self._rope_layout(
+                Nq, extra_tokens, runtime_views, runtime_grid_h, runtime_grid_w
+            )
             # TODO: stopped here
             Tq = Nq // tokens_per_step
             Tk = Nk // tokens_per_step
@@ -420,26 +582,33 @@ class RoPEAttention(nn.Module):
                     "non-autoregressive inference without attention mask detected!!! "
                     "Switch to autoregressive inference or use the attention mask!"
                 )
-            mask_q = torch.arange((Tk - Tq) * tokens_per_frame, Tk * tokens_per_frame, device=x.device)
             # Absolute frame index of the first key (KeyValueCache.key_start). The time RoPE
             # (rope_interleave=False) is not shift-invariant, so cached frames keep the positions an uncached
             # forward over the same sequence gives them.
             _t_off = cache.key_start[self.layer_id] if cache is not None else 0
-            mask_k = torch.arange(int(frame_tokens_k), device=x.device)
-            if extra_tokens == 0:
-                d_mask_q, h_mask_q, w_mask_q, v_mask_q = self.separate_positions(
-                    mask_q, grid_h=gh, grid_w=gw, views=gv
+            if ROPE_MODE != "off" and not torch.is_tensor(_t_off):
+                # positions and tables of this layout, built once (RJ_ROPE, see the top of this file)
+                _plan = self._rope_plan(
+                    Tq, Tk, tokens_per_frame, gh, gw, gv, extra_tokens, _t_off, q.dtype, k.dtype, x.device
                 )
-                d_mask_k, h_mask_k, w_mask_k, v_mask_k = self.separate_positions(
-                    mask_k, grid_h=gh, grid_w=gw, views=gv
-                )
+                v_mask_q, v_mask_k = _plan["v_mask_q"], _plan["v_mask_k"]
             else:
-                d_mask_q, h_mask_q, w_mask_q, v_mask_q = self.separate_positions(
-                    mask_q, grid_h=gh, grid_w=gw, views=gv, extra_tokens=extra_tokens
-                )
-                d_mask_k, h_mask_k, w_mask_k, v_mask_k = self.separate_positions(
-                    mask_k, grid_h=gh, grid_w=gw, views=gv, extra_tokens=extra_tokens
-                )
+                mask_q = torch.arange((Tk - Tq) * tokens_per_frame, Tk * tokens_per_frame, device=x.device)
+                mask_k = torch.arange(int(frame_tokens_k), device=x.device)
+                if extra_tokens == 0:
+                    d_mask_q, h_mask_q, w_mask_q, v_mask_q = self.separate_positions(
+                        mask_q, grid_h=gh, grid_w=gw, views=gv
+                    )
+                    d_mask_k, h_mask_k, w_mask_k, v_mask_k = self.separate_positions(
+                        mask_k, grid_h=gh, grid_w=gw, views=gv
+                    )
+                else:
+                    d_mask_q, h_mask_q, w_mask_q, v_mask_q = self.separate_positions(
+                        mask_q, grid_h=gh, grid_w=gw, views=gv, extra_tokens=extra_tokens
+                    )
+                    d_mask_k, h_mask_k, w_mask_k, v_mask_k = self.separate_positions(
+                        mask_k, grid_h=gh, grid_w=gw, views=gv, extra_tokens=extra_tokens
+                    )
 
         if extra_tokens != 0:
             q_ = q.reshape(B, Hq, Tq, tokens_per_step, dH)
@@ -447,69 +616,83 @@ class RoPEAttention(nn.Module):
             q = q.reshape(B, Hq, Tq * tokens_per_frame, dH)
             q_extra = q_extra.reshape(B, Hq, Tq * extra_tokens, dH)
 
-            k_ = k.reshape(B, Hk, Tk, tokens_per_step, dH)
-            k, k_extra = k_[:, :, :, :-extra_tokens], k_[:, :, :, -extra_tokens:]
-            k = k.reshape(B, Hk, Tk * tokens_per_frame, dH)
-            k_extra = k_extra.reshape(B, Hk, Tk * extra_tokens, dH)
+            if not _rot_keys:  # rotated keys came out of the cache whole
+                k_ = k.reshape(B, Hk, Tk, tokens_per_step, dH)
+                k, k_extra = k_[:, :, :, :-extra_tokens], k_[:, :, :, -extra_tokens:]
+                k = k.reshape(B, Hk, Tk * tokens_per_frame, dH)
+                k_extra = k_extra.reshape(B, Hk, Tk * extra_tokens, dH)
 
-        _il = self.rope_interleave
-        s = 0
-        # Rotate depth
-        _shift = mask is None and (torch.is_tensor(_t_off) or _t_off != 0)
-        if _shift:
-            d_mask_q, d_mask_k = d_mask_q + _t_off, d_mask_k + _t_off
-        qd = rotate_queries_or_keys(q[..., s : s + self.d_dim], pos=d_mask_q, interleave=_il)
-        kd = rotate_queries_or_keys(k[..., s : s + self.d_dim], pos=d_mask_k, interleave=_il)
-
-        if extra_tokens != 0:
-            extra_tokens_mask_q = (
-                torch.arange((Tk - Tq) * extra_tokens, Tk * extra_tokens, device=x.device) // extra_tokens
-            )
-            extra_tokens_mask_k = torch.arange(int(Tk * extra_tokens), device=x.device) // extra_tokens
-            if _shift:
-                extra_tokens_mask_q, extra_tokens_mask_k = extra_tokens_mask_q + _t_off, extra_tokens_mask_k + _t_off
-            q_extra_d = rotate_queries_or_keys(
-                q_extra[..., s : s + self.d_dim], pos=extra_tokens_mask_q, interleave=_il
-            )
-            k_extra_d = rotate_queries_or_keys(
-                k_extra[..., s : s + self.d_dim], pos=extra_tokens_mask_k, interleave=_il
-            )
-            q_extra = torch.cat([q_extra_d, q_extra[..., s + self.d_dim :]], dim=-1)
-            k_extra = torch.cat([k_extra_d, k_extra[..., s + self.d_dim :]], dim=-1)
-        s += self.d_dim
-        # Rotate height dim
-        qh = rotate_queries_or_keys(q[..., s : s + self.h_dim], pos=h_mask_q, interleave=_il)
-        kh = rotate_queries_or_keys(k[..., s : s + self.h_dim], pos=h_mask_k, interleave=_il)
-        s += self.h_dim
-        # Rotate width dim
-        qw = rotate_queries_or_keys(q[..., s : s + self.w_dim], pos=w_mask_q, interleave=_il)
-        kw = rotate_queries_or_keys(k[..., s : s + self.w_dim], pos=w_mask_k, interleave=_il)
-        s += self.w_dim
-
-        # Rotate view dimensions
         # Strong view conditioning: when ``view_ids`` is supplied AND we have
         # a ``view_embed`` layer (i.e. ``num_view_embeddings`` was set at
         # construction), the v-axis RoPE rotation is REPLACED by an additive
         # learned bias indexed by the *semantic* camera id (applied after
         # the q/k cat below). Otherwise the legacy v-slab rotation runs.
         use_view_embed = self.view_embed is not None and view_ids is not None and self.grid_views != 1
-        if self.grid_views != 1:
-            qv = rotate_queries_or_keys(q[..., s : s + self.v_dim], pos=v_mask_q, interleave=_il)
-            kv = rotate_queries_or_keys(k[..., s : s + self.v_dim], pos=v_mask_k, interleave=_il)
-            s += self.v_dim
+        if _plan is not None:
+            _fused = ROPE_MODE != "tables"
+            q = self._rope_rotate(q, _plan["q"], _plan["dims"], _fused)
+            if extra_tokens != 0:
+                q_extra = self._rope_rotate_extra(q_extra, _plan["q_extra"])
+            if not _rot_keys:
+                k = self._rope_rotate(k, _plan["k"], _plan["dims"], _fused)
+                if extra_tokens != 0:
+                    k_extra = self._rope_rotate_extra(k_extra, _plan["k_extra"])
         else:
-            qv = q[..., s : s + self.v_dim]
-            kv = k[..., s : s + self.v_dim]
+            if _rot_keys:  # cannot happen: rotated keys imply an integer first frame, hence a plan
+                raise RuntimeError("RJ_ROPE=keys: rotated keys reached the reference rotation")
+            _il = self.rope_interleave
+            s = 0
+            # Rotate depth
+            _shift = mask is None and (torch.is_tensor(_t_off) or _t_off != 0)
+            if _shift:
+                d_mask_q, d_mask_k = d_mask_q + _t_off, d_mask_k + _t_off
+            qd = rotate_queries_or_keys(q[..., s : s + self.d_dim], pos=d_mask_q, interleave=_il)
+            kd = rotate_queries_or_keys(k[..., s : s + self.d_dim], pos=d_mask_k, interleave=_il)
 
-        # Combine rotated dimension
-        if s < self.head_dim:
-            qr = q[..., s:]
-            kr = k[..., s:]
-            q = torch.cat([qd, qh, qw, qv, qr], dim=-1)
-            k = torch.cat([kd, kh, kw, kv, kr], dim=-1)
-        else:
-            q = torch.cat([qd, qh, qw, qv], dim=-1)
-            k = torch.cat([kd, kh, kw, kv], dim=-1)
+            if extra_tokens != 0:
+                extra_tokens_mask_q = (
+                    torch.arange((Tk - Tq) * extra_tokens, Tk * extra_tokens, device=x.device) // extra_tokens
+                )
+                extra_tokens_mask_k = torch.arange(int(Tk * extra_tokens), device=x.device) // extra_tokens
+                if _shift:
+                    extra_tokens_mask_q = extra_tokens_mask_q + _t_off
+                    extra_tokens_mask_k = extra_tokens_mask_k + _t_off
+                q_extra_d = rotate_queries_or_keys(
+                    q_extra[..., s : s + self.d_dim], pos=extra_tokens_mask_q, interleave=_il
+                )
+                k_extra_d = rotate_queries_or_keys(
+                    k_extra[..., s : s + self.d_dim], pos=extra_tokens_mask_k, interleave=_il
+                )
+                q_extra = torch.cat([q_extra_d, q_extra[..., s + self.d_dim :]], dim=-1)
+                k_extra = torch.cat([k_extra_d, k_extra[..., s + self.d_dim :]], dim=-1)
+            s += self.d_dim
+            # Rotate height dim
+            qh = rotate_queries_or_keys(q[..., s : s + self.h_dim], pos=h_mask_q, interleave=_il)
+            kh = rotate_queries_or_keys(k[..., s : s + self.h_dim], pos=h_mask_k, interleave=_il)
+            s += self.h_dim
+            # Rotate width dim
+            qw = rotate_queries_or_keys(q[..., s : s + self.w_dim], pos=w_mask_q, interleave=_il)
+            kw = rotate_queries_or_keys(k[..., s : s + self.w_dim], pos=w_mask_k, interleave=_il)
+            s += self.w_dim
+
+            # Rotate view dimensions
+            if self.grid_views != 1:
+                qv = rotate_queries_or_keys(q[..., s : s + self.v_dim], pos=v_mask_q, interleave=_il)
+                kv = rotate_queries_or_keys(k[..., s : s + self.v_dim], pos=v_mask_k, interleave=_il)
+                s += self.v_dim
+            else:
+                qv = q[..., s : s + self.v_dim]
+                kv = k[..., s : s + self.v_dim]
+
+            # Combine rotated dimension
+            if s < self.head_dim:
+                qr = q[..., s:]
+                kr = k[..., s:]
+                q = torch.cat([qd, qh, qw, qv, qr], dim=-1)
+                k = torch.cat([kd, kh, kw, kv, kr], dim=-1)
+            else:
+                q = torch.cat([qd, qh, qw, qv], dim=-1)
+                k = torch.cat([kd, kh, kw, kv], dim=-1)
 
         # Strong view conditioning: additive learned bias indexed by
         # semantic camera id. Applied to the visual-token slab before the
@@ -537,7 +720,14 @@ class RoPEAttention(nn.Module):
             bias_q = self.view_embed(sem_q).unsqueeze(1).to(q.dtype)
             bias_k = self.view_embed(sem_k).unsqueeze(1).to(k.dtype)
             q = q + bias_q
-            k = k + bias_k
+            if _rot_keys and extra_tokens != 0:
+                # the rotated keys hold each frame's extra tokens after its visual tokens; the bias is for the
+                # visual tokens (the reference adds it before it attaches the extra tokens)
+                k_ = k.reshape(B, Hk, Tk, tokens_per_step, dH)
+                k = k_[:, :, :, :tokens_per_frame] + bias_k.reshape(B, 1, Tk, tokens_per_frame, dH)
+                k = torch.cat([k, k_[:, :, :, tokens_per_frame:]], dim=3).reshape(B, Hk, Nk, dH)
+            else:
+                k = k + bias_k
 
         if extra_tokens != 0:
             q = q.reshape(B, Hq, Tq, tokens_per_frame, dH)
@@ -545,10 +735,11 @@ class RoPEAttention(nn.Module):
             q = torch.cat([q, q_extra], dim=3)
             q = q.reshape(B, Hq, Nq, dH)
 
-            k = k.reshape(B, Hk, Tk, tokens_per_frame, dH)
-            k_extra = k_extra.reshape(B, Hk, Tk, extra_tokens, dH)
-            k = torch.cat([k, k_extra], dim=3)
-            k = k.reshape(B, Hk, Nk, dH)
+            if not _rot_keys:
+                k = k.reshape(B, Hk, Tk, tokens_per_frame, dH)
+                k_extra = k_extra.reshape(B, Hk, Tk, extra_tokens, dH)
+                k = torch.cat([k, k_extra], dim=3)
+                k = k.reshape(B, Hk, Nk, dH)
 
         x = attention(
             q,

@@ -16,6 +16,15 @@ Folds in a predictor Block (pre-norm, RMSNorm, GELU MLP or SwiGLU, RoPE attentio
     predictor_norm -> predictor_proj
 The GELU MLP's fc2 and predictor_embed are not foldable and keep plain per-token int8.
 
+Run-time ("online") smoothing, for the one block input with nothing to fold into: the GELU MLP's fc2 reads the
+activation's output. `smooth_online` multiplies fc2's weight columns by s and makes the layer read x / s (ScaledLinear).
+On the int8 kernel that multiply is an argument of the compiled quantizer graph (experiments/quant.py: `in_scale`), so
+the per-token maximum and the rounding are computed on x / s in the passes the quantizer makes anyway.
+
+  w8a8_smooth      offline folds only (the variant the reported numbers use)
+  w8a8_smoothon    the run-time scale at mlp.fc2 only
+  w8a8_smoothboth  both
+
 Calibration stats (per-input-channel absmax of every predictor nn.Linear) ship in experiments/calib/droid_<size>.pt.
 They were collected on 64 DROID holdout clips with KV-cached 9-step rollouts (tinyml/eval_holdout_q.py --quant smooth
 --stats-out, in the course workspace). DROID holdout rollout L1 vs fp16 (1024 clips): 100M int8 +0.28% -> +0.16%
@@ -24,6 +33,7 @@ They were collected on 64 DROID holdout clips with KV-cached 9-step rollouts (ti
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 # ----------------------------------------------------------------------------------------------- calibration
 @torch.no_grad()
@@ -154,3 +164,54 @@ def smooth_model(model: nn.Module, stats: dict, alpha: float):
     return applied
 
 
+
+
+# ---------------------------------------------------------------------------------------------- run-time scale
+class ScaledLinear(nn.Linear):
+    """A linear layer that reads x * input_scale: run-time SmoothQuant, input_scale = 1 / s with the weight columns
+    already multiplied by s. `input_scale` None is a plain linear (a later step took the scale over)."""
+
+    @classmethod
+    def from_linear(cls, lin, s):
+        new = cls(lin.in_features, lin.out_features, lin.bias is not None, device=lin.weight.device,
+                  dtype=lin.weight.dtype)
+        s = s.to(device=lin.weight.device, dtype=lin.weight.dtype)
+        with torch.no_grad():
+            new.weight.copy_(lin.weight * s[None, :])
+            if lin.bias is not None:
+                new.bias.copy_(lin.bias)
+        new.requires_grad_(lin.weight.requires_grad)
+        new.register_buffer("input_scale", 1.0 / s)
+        return new
+
+    def forward(self, x):
+        scale = getattr(self, "input_scale", None)
+        if scale is None:
+            return super().forward(x)
+        return F.linear(x * scale.to(x.dtype), self.weight, self.bias)
+
+
+@torch.no_grad()
+def smooth_online(model: nn.Module, stats: dict, alpha: float):
+    """Run-time SmoothQuant at the GELU MLP's down projection, in place: fc2 becomes a ScaledLinear reading x / s.
+    Returns {linear name: s}. (SwiGLU's fc3 is folded offline by `smooth_model`: nothing to do at run time.)"""
+    applied = {}
+    for name, m in model.named_modules():
+        if not (hasattr(m, "norm1") and hasattr(m, "attn") and hasattr(m, "norm2") and hasattr(m, "mlp")):
+            continue
+        mlp = m.mlp
+        if hasattr(mlp, "fc3") or not isinstance(getattr(mlp, "fc2", None), nn.Linear):
+            continue
+        key = (f"{name}." if name else "") + "mlp.fc2"
+        s = _scales(stats[key], _cols_max(mlp.fc2), alpha)
+        mlp.fc2 = ScaledLinear.from_linear(mlp.fc2, s)
+        applied[key] = s
+    return applied
+
+
+def apply_smoothing(model: nn.Module, stats: dict, alpha: float, offline=True, online=False):
+    """The SmoothQuant steps of a variant, in place. Returns metadata."""
+    info = {"smooth_alpha": alpha, "smoothed_linears": len(smooth_model(model, stats, alpha)) if offline else 0}
+    if online:
+        info["smoothed_online_linears"] = len(smooth_online(model, stats, alpha))
+    return info

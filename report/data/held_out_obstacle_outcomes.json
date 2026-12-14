@@ -1,0 +1,84 @@
+{
+ "1B alone": {
+  "episodes": 150,
+  "reached": 112,
+  "mean_cm": 6.113363347303513,
+  "median_cm": 2.955762478146127,
+  "planning_s_per_decision": 2.201770890039188,
+  "target_s_per_decision": 2.2189456125681923,
+  "draft_s_per_decision": 0.0,
+  "peak_gib": 9.940545082092285
+ },
+ "released 22M alone": {
+  "episodes": 150,
+  "reached": 90,
+  "mean_cm": 7.021068250778409,
+  "median_cm": 4.357812038625497,
+  "planning_s_per_decision": 0.37281148758377336,
+  "target_s_per_decision": 0.3523348907200852,
+  "draft_s_per_decision": 0.0,
+  "peak_gib": 7.775465488433838,
+  "paired": {
+   "n": 150,
+   "mean": 0.9077049034748971,
+   "lo": -0.08524610880134195,
+   "hi": 1.879779154807532,
+   "reached_fewer": 22,
+   "verdict": "undecided"
+  }
+ },
+ "22M distilled without this obstacle, alone": {
+  "episodes": 150,
+  "reached": 108,
+  "mean_cm": 7.066422660375512,
+  "median_cm": 3.6291681803357227,
+  "planning_s_per_decision": 0.3584728941213689,
+  "target_s_per_decision": 0.3396592892421177,
+  "draft_s_per_decision": 0.0,
+  "peak_gib": 7.775465488433838,
+  "paired": {
+   "n": 150,
+   "mean": 0.9530593130720003,
+   "lo": 0.18658398188345793,
+   "hi": 1.7971499472345203,
+   "reached_fewer": 4,
+   "verdict": "loses"
+  }
+ },
+ "22M distilled on all three, alone": {
+  "episodes": 150,
+  "reached": 114,
+  "mean_cm": 6.165687626816147,
+  "median_cm": 3.0418648295991715,
+  "planning_s_per_decision": 0.3592283139142091,
+  "target_s_per_decision": 0.33778489438060205,
+  "draft_s_per_decision": 0.0,
+  "peak_gib": 7.775465488433838,
+  "paired": {
+   "n": 150,
+   "mean": 0.05232427951263514,
+   "lo": -0.7548170644788701,
+   "hi": 0.8416964238482152,
+   "reached_fewer": -2,
+   "verdict": "keeps"
+  }
+ },
+ "22M distilled without this obstacle + 1B": {
+  "episodes": 150,
+  "reached": 110,
+  "mean_cm": 5.778582462252131,
+  "median_cm": 2.566138219907712,
+  "planning_s_per_decision": 0.8912719060801707,
+  "target_s_per_decision": 0.5712386845082317,
+  "draft_s_per_decision": 0.3399661127006402,
+  "peak_gib": 11.336035251617432,
+  "paired": {
+   "n": 150,
+   "mean": -0.33478088505138065,
+   "lo": -1.2563596620567872,
+   "hi": 0.5809006172813169,
+   "reached_fewer": 2,
+   "verdict": "keeps"
+  }
+ }
+}

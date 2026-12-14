@@ -1,3 +1,80 @@
+# Optimizing Planning Efficiency in RoboJEPA
+
+Closed-loop planning with the [RoboJEPA](https://github.com/facebookresearch/robo_jepa) world model, **3.8x faster
+at the same task success**, without retraining the 1B predictor or the encoder.
+[Project website and demo](https://www.multyxu.com/EfficientRoboJEPA/).
+
+Planning time is (time per predictor call) x (number of 1B predictor calls). This repository cuts both:
+
+- **Cheaper calls.** 8-bit linear layers with an outlier fix (per-channel scaling after SmoothQuant or Hadamard
+  rotations after QuaRot, both adapted to this predictor), 8-bit SageAttention, and a fast path for the rotary
+  position embeddings whose outputs are bit-identical. Code: [`experiments/quant.py`](experiments/quant.py),
+  [`smoothquant.py`](experiments/smoothquant.py), [`quarot.py`](experiments/quarot.py),
+  [`sage_attn.py`](experiments/sage_attn.py), and `RJ_ROPE` in
+  [`modules.py`](app/robo_jepa/robo_jepa/models/utils/modules.py).
+- **Fewer calls.** Candidate drafting: a 22M drafter scores every CEM candidate and the 1B verifies only the best
+  quarter. The drafter is distilled on the planner's own queries. Code:
+  [`experiments/cascade_planner.py`](experiments/cascade_planner.py), [`experiments/distill.py`](experiments/distill.py).
+
+| Planner (RoboCasa obstacle reaching, 64 candidates) | Planning time per decision | Episodes reached |
+|---|---|---|
+| 1B alone | 4.66 s | 112 of 150 |
+| Cheaper calls: 8-bit 1B, RoPE fast path | 3.75 s | 108 of 150 |
+| Fewer calls: distilled 22M drafter + 1B | 1.50 s | 111 of 150 |
+| **Both** | **1.23 s (3.8x faster)** | **111 of 150** |
+
+Times are on an RTX 4090. Distilled drafters are not retimed: distillation changes only the model weights, so those
+rows have the time measured with the released 22M. [`report/`](report/README.md) holds the result files behind every number and says how each was measured.
+
+## Reproduce
+
+One script, one stage per command. Everything is written under `outputs/reproduce/`, and the GPU stages resume where
+they stopped.
+
+```bash
+./reproduce.sh            # the report's tables and figures from the result files in this repo (no GPU, seconds)
+./reproduce.sh smoke      # downloads the checkpoints, then one episode of the 1B alone and of the combined planner
+./reproduce.sh bench      # time per predictor call of every 8-bit recipe and every RoPE level
+./reproduce.sh distill    # record the 1B's planning queries and distill the 22M drafter on them
+./reproduce.sh episodes   # the four planners of the table above, paired on the same episodes
+./reproduce.sh distill-long   # the same distillation for the long-horizon task
+./reproduce.sh long       # long horizon: the 1B, the 22M and the drafter + 1B on the same episodes
+./reproduce.sh all        # everything, in that order, then the tables and figures
+```
+
+| Stage | Needs | Writes |
+|---|---|---|
+| (none) | Python with matplotlib | `tables.md` (every table of the report) and `figures/` (seven figures, PDF and PNG) |
+| `smoke` | one GPU, about 35 GB of checkpoints, about 5 minutes after the download | `smoke/compare.md`: both planners on one episode. A pipeline check, not a measurement |
+| `bench` | one GPU, about 5 minutes | `bench/*.json` and a table of ms per call |
+| `distill` | one GPU, about half a day at the default size | `distill/22m/checkpoint_best`, which the later stages use as the drafter |
+| `episodes` | one GPU, about 4 hours for 30 episodes per planner | `episodes/compare.md`: reached, distance, time and the paired difference to the 1B alone |
+| `distill-long` | one GPU, about a day at the default size | `distill_long/22m/checkpoint_best`, the drafter `long` uses |
+| `long` | one GPU, about 20 minutes per episode of the 1B alone | `long/compare.md`: the same comparison at the long horizon |
+
+Settings are environment variables, listed by `./reproduce.sh help`: `EPISODES=10` (per obstacle; `FULL=1` runs the
+report's 150 per planner), `LONG_EPISODES=5`, `OBSTACLES`, `DRAFT=<distilled checkpoint>`, `ATTN=sage|sdpa`, and the size of
+the distillation runs. Without a distilled drafter, `smoke`, `episodes` and `long` draft with the released 22M. On a
+Slurm cluster run a stage inside a job, for example `sbatch envs/rocm/job.sh ./reproduce.sh smoke`
+([envs/rocm](envs/rocm/README.md), which also covers AMD GPUs).
+
+Two experiments of the report are not stages of the script: the sweep over the number of candidates (the 1B alone,
+N = 2 to 256) and the drafters distilled without the obstacle they are tested on. Both use the same commands with
+other options ([reference](experiments/README.md)), and their result files are in [`report/data/`](report/README.md).
+
+## Where things are
+
+| Path | What it holds |
+|---|---|
+| [`reproduce.sh`](reproduce.sh) | the push-button script above |
+| [`experiments/`](experiments/) | the experiment interface (`python -m experiments` with `run`, `bench`, `cascade` and `report`), quantization, drafting, distillation, and their tests; [reference](experiments/README.md) |
+| [`experiments/studies/`](experiments/studies/) | analysis from result files: paired comparisons, sample-size sweeps, the report's tables |
+| [`report/`](report/README.md) | the result files behind the report's tables and figures, and the scripts that draw the figures |
+| [`envs/`](envs/) | checkpoint download, the episode launcher, and the setup for AMD (ROCm) GPUs and Slurm ([envs/rocm](envs/rocm/README.md)) |
+| `app/`, `src/`, `configs/`, `scripts/`, `docs/*.md` | the original RoboJEPA code and documentation |
+
+The sections below document the experiment interface that all of this is built on.
+
 # RoboJEPA experiment interface
 
 Run frozen RoboJEPA models on RoboCasa tasks and measure robot performance alongside encoder and predictor efficiency. This fork provides one command-line interface, reproducible trial settings, and JSON/CSV results, including the local ObstacleReach adjustments.
@@ -44,8 +121,6 @@ Other model URLs and checkpoint steps are listed in the [original RoboJEPA READM
 
 ## 3. Run experiments
 
-For a concise account of the speed changes, success rates, and ongoing scaling study, see [BENCHMARK_SPEED_AND_SR.md](BENCHMARK_SPEED_AND_SR.md).
-
 ```bash
 python -m experiments run \
   --task obstacle_reach --model-size 1b --trials 10 \
@@ -57,8 +132,7 @@ horizon 2, eight actions, CEM 4/2, CoffeeMachine, 20–35 cm sampled distance,
 endpoints anchored 5 cm below the fixture top, and 3 cm clearance. It achieved
 **9/10 at 208.6 seconds/episode (34.76 minutes total)** on the development set.
 The easier 2-cm-below-top / 1-cm-clearance variant achieved 10/10 at N64; it is
-**not** the default. See [paired results](reports/reach_scaling_20261201/n256_comparison.md)
-and [the easier recipe](reports/reach_scaling_20261201/README.md).
+**not** the default.
 
 The default uses FP16/SageAttention; install SageAttention if absent:
 `pip install --no-deps sageattention==1.0.6`. Explicit flags override defaults.
@@ -67,9 +141,7 @@ historical defaults. Other tasks keep their previous defaults. `1B` and `1b` are
 
 The main arguments are `--task {reach,object_reach,obstacle_reach,push}`, `--model-size {22m,50m,100m,300m,1b,2b,4b,8b}`, and `--trials N`. All parameters are available via `python -m experiments run --help`.
 
-Quantized predictor (int8, SmoothQuant, 8-bit attention) and the simulator-free `python -m experiments bench` for speed, memory and prediction error: see [QUANTIZATION.md](QUANTIZATION.md).
-
-To regenerate the report in `reports/` (100M candidates ladder and model-size comparison), see [REPRODUCE_REPORTS.md](REPRODUCE_REPORTS.md).
+Quantized predictor (int8, SmoothQuant, 8-bit attention) and the simulator-free `python -m experiments bench` for speed, memory and prediction error: see [quantized predictor variants](experiments/README.md#quantized-predictor-variants).
 
 Useful variations:
 
@@ -104,8 +176,6 @@ python -m experiments report outputs/ladder-100m      # -> outputs/ladder-100m/r
 
 See [candidates ladder and report](experiments/README.md#candidates-ladder-and-report) (adding N to an existing ladder, cost per episode).
 
-**Preliminary results:** [100M ObstacleReach ladder, N = 16–512, and model sizes 50M–1B at N = 64, 10 seeds](reports/obstacle_reach_100m_n16-512/README.md) (success, planning time, trajectories with the obstacle).
-
 Each trial runs one episode with a distinct task seed; the scene stays fixed. Encoder and predictor weights remain frozen. Runs use a single GPU in eager mode. Download the corresponding checkpoints before switching model sizes.
 
 A failed trial is recorded in `failure.json` and the run continues. Repeat the same command with `--resume` to retry it and skip completed trials. Resume requires identical settings and unchanged checkpoint files. For concurrent runs, choose distinct output directories, `--port`, and `--master-port` values.
@@ -129,9 +199,11 @@ A failed trial is recorded in `failure.json` and the run continues. Repeat the s
 | `--success-distance` | Reach tasks: success if the final distance to the goal is at most this (m) | `0.05` |
 | `--success-reference` | Reach tasks: measure distance to the goal-image pose (`goal_pose`) or the env's sampled target (`target`) | `goal_pose` |
 | `--no-fast-planner` | Keep the stock planner's per-batch `gc.collect()` and GPU->CPU state copy | fast planner on |
-| `--quant` | Predictor variant: `none` (stock), `fp16`, `w8a16`, `w8a8`, `w8a8_fused` (fast int8), `w8a8_smooth` (SmoothQuant + fast int8; `--smooth-alpha`, `--calib-stats`), `w8a8_fake`; see [quantized predictor](experiments/README.md#quantized-predictor-variants) | `fp16` for ObstacleReach; `none` otherwise |
+| `--quant` | Predictor variant: `none` (stock), `fp16`, `w8a16`, `w8a8`, `w8a8_fused` (fast int8), `w8a8_smooth` (SmoothQuant + fast int8; `--smooth-alpha`, `--calib-stats`), `quarot_w8a8_fused` (Hadamard rotations + fast int8), `w8a8_fake`; see [quantized predictor](experiments/README.md#quantized-predictor-variants) and its [outlier fixes](experiments/README.md#outlier-fixes-on-the-int8-kernel-diagonal-or-hadamard-offline-or-online) | `fp16` for ObstacleReach; `none` otherwise |
 | `--attn` | Predictor attention: `sdpa` (stock) or `sage` (8-bit SageAttention, needs `pip install --no-deps sageattention==1.0.6`); see [8-bit attention](experiments/README.md#8-bit-attention---attn-sage) | `sage` for ObstacleReach; `sdpa` otherwise |
 | `--cascade-draft`, `--rescore` | CEM candidate cascade: a smaller model (e.g. `100m`) scores all candidates and the `--model-size` target re-scores only its top `--rescore`; see [draft model](experiments/README.md#draft-model-speculative-decoding-and-cem-cascade-cascade-no-simulator) | off, 16 |
+| `--cascade-draft-checkpoint`, `--cascade-draft-quant` | Cascade: load the drafter from a checkpoint directory, e.g. a distilled 22M, and give it its own `--quant` variant; see [distilling a better drafter](experiments/README.md#distilling-a-better-drafter-experimentsdistillpy) | released drafter, the target's variant |
+| `--save-contexts` | Target-only planner: save every decision's context, candidates and rewards to `<trial>/contexts.pt` (distillation data) | off |
 | `--obstacle-class` | ObstacleReach obstacle fixture, e.g. `Toaster` for shorter paths; see [fast ObstacleReach benchmark](experiments/README.md#fast-obstaclereach-benchmark) | `CoffeeMachine` |
 | `--maxnorm` / `--robot-init-std` | CEM per-step translation bound and initial std (m) | ObstacleReach: `0.12` / `0.07`; otherwise `0.3` / `0.3` |
 | `--view-weights` | Left (side) and wrist camera weights in CEM elite selection | ObstacleReach: `1 0`; otherwise `0.5 0.5` |
@@ -172,7 +244,8 @@ Success rate excludes trials that failed to execute, so check completed/requeste
 ## Reference and validation
 
 - [Experiment reference](experiments/README.md): task defaults, metric definitions, execution behavior, and previous results.
-- [Preliminary report: 100M ObstacleReach ladder](reports/obstacle_reach_100m_n16-512/README.md): success and planning time for N = 16–512 candidates per CEM iteration, 10 seeds, plus 50M / 300M / 1B at N = 64.
+- [RoPE fast path](experiments/README.md#rope-fast-path-rj_rope): `RJ_ROPE=keys` in the environment makes every predictor call faster with bit-identical output.
+- [Results behind the report](report/README.md): the result files, the figure scripts, and how each number was measured. [envs/rocm](envs/rocm/README.md) runs the repo on AMD (ROCm) GPUs and under Slurm.
 - [Historical ObstacleReach baseline](experiments/baselines/obstacle_band25_300m.json): the local 300M sample-budget ladder.
 - [Original repository](https://github.com/facebookresearch/robo_jepa): upstream research, checkpoints, and training documentation.
 - [License](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).
@@ -182,4 +255,4 @@ python -m unittest discover -s experiments/tests -v
 python -m compileall -q experiments
 ```
 
-The integration is covered by the experiment unit tests, including exact configuration parity with the recorded N256 recipe, legacy/default compatibility, and sampler fixtures. Measured GPU runs and their source provenance are preserved in the linked reports; the integrated branch was validated with tests and reproduction dry-runs rather than rerunning the entire GPU benchmark.
+The integration is covered by the experiment unit tests, including exact configuration parity with the recorded N256 recipe, legacy/default compatibility, and sampler fixtures. 

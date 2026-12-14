@@ -1,0 +1,4335 @@
+{
+ "1B alone, N = 2": {
+  "n": 2,
+  "planner": "1b",
+  "quant": "fp16",
+  "episodes": 60,
+  "reached": 0,
+  "mean_cm": 29.70618557954428,
+  "median_cm": 30.38580887722363,
+  "mi325x_planning_s_per_decision": 0.4354965321457712,
+  "complete": false,
+  "missing": [
+   [
+    "Accessory",
+    20,
+    0
+   ],
+   [
+    "Accessory",
+    21,
+    0
+   ],
+   [
+    "Accessory",
+    22,
+    0
+   ],
+   [
+    "Accessory",
+    23,
+    0
+   ],
+   [
+    "Accessory",
+    24,
+    0
+   ],
+   [
+    "Accessory",
+    25,
+    0
+   ],
+   [
+    "Accessory",
+    26,
+    0
+   ],
+   [
+    "Accessory",
+    27,
+    0
+   ],
+   [
+    "Accessory",
+    28,
+    0
+   ],
+   [
+    "Accessory",
+    29,
+    0
+   ],
+   [
+    "Accessory",
+    30,
+    0
+   ],
+   [
+    "Accessory",
+    31,
+    0
+   ],
+   [
+    "Accessory",
+    32,
+    0
+   ],
+   [
+    "Accessory",
+    33,
+    0
+   ],
+   [
+    "Accessory",
+    34,
+    0
+   ],
+   [
+    "Accessory",
+    35,
+    0
+   ],
+   [
+    "Accessory",
+    36,
+    0
+   ],
+   [
+    "Accessory",
+    37,
+    0
+   ],
+   [
+    "Accessory",
+    38,
+    0
+   ],
+   [
+    "Accessory",
+    39,
+    0
+   ],
+   [
+    "Accessory",
+    40,
+    0
+   ],
+   [
+    "Accessory",
+    41,
+    0
+   ],
+   [
+    "Accessory",
+    42,
+    0
+   ],
+   [
+    "Accessory",
+    43,
+    0
+   ],
+   [
+    "Accessory",
+    44,
+    0
+   ],
+   [
+    "Accessory",
+    45,
+    0
+   ],
+   [
+    "Accessory",
+    46,
+    0
+   ],
+   [
+    "Accessory",
+    47,
+    0
+   ],
+   [
+    "Accessory",
+    48,
+    0
+   ],
+   [
+    "Accessory",
+    49,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    20,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    21,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    22,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    23,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    24,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    25,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    26,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    27,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    28,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    29,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    30,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    31,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    32,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    33,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    34,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    35,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    36,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    37,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    38,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    39,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    40,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    41,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    42,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    43,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    44,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    45,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    46,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    47,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    48,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    49,
+    0
+   ],
+   [
+    "Toaster",
+    20,
+    0
+   ],
+   [
+    "Toaster",
+    21,
+    0
+   ],
+   [
+    "Toaster",
+    22,
+    0
+   ],
+   [
+    "Toaster",
+    23,
+    0
+   ],
+   [
+    "Toaster",
+    24,
+    0
+   ],
+   [
+    "Toaster",
+    25,
+    0
+   ],
+   [
+    "Toaster",
+    26,
+    0
+   ],
+   [
+    "Toaster",
+    27,
+    0
+   ],
+   [
+    "Toaster",
+    28,
+    0
+   ],
+   [
+    "Toaster",
+    29,
+    0
+   ],
+   [
+    "Toaster",
+    30,
+    0
+   ],
+   [
+    "Toaster",
+    31,
+    0
+   ],
+   [
+    "Toaster",
+    32,
+    0
+   ],
+   [
+    "Toaster",
+    33,
+    0
+   ],
+   [
+    "Toaster",
+    34,
+    0
+   ],
+   [
+    "Toaster",
+    35,
+    0
+   ],
+   [
+    "Toaster",
+    36,
+    0
+   ],
+   [
+    "Toaster",
+    37,
+    0
+   ],
+   [
+    "Toaster",
+    38,
+    0
+   ],
+   [
+    "Toaster",
+    39,
+    0
+   ],
+   [
+    "Toaster",
+    40,
+    0
+   ],
+   [
+    "Toaster",
+    41,
+    0
+   ],
+   [
+    "Toaster",
+    42,
+    0
+   ],
+   [
+    "Toaster",
+    43,
+    0
+   ],
+   [
+    "Toaster",
+    44,
+    0
+   ],
+   [
+    "Toaster",
+    45,
+    0
+   ],
+   [
+    "Toaster",
+    46,
+    0
+   ],
+   [
+    "Toaster",
+    47,
+    0
+   ],
+   [
+    "Toaster",
+    48,
+    0
+   ],
+   [
+    "Toaster",
+    49,
+    0
+   ]
+  ],
+  "runs": [
+   "outputs/e1/1b_*/n0002",
+   "outputs/e1r/1b_*/n0002",
+   "outputs/x/1b_*/s*/n0002",
+   "outputs/x2/1b_*/s*/n0002"
+  ]
+ },
+ "1B alone, N = 4": {
+  "n": 4,
+  "planner": "1b",
+  "quant": "fp16",
+  "episodes": 60,
+  "reached": 8,
+  "mean_cm": 17.701324608452783,
+  "median_cm": 14.779375587234235,
+  "mi325x_planning_s_per_decision": 0.42638800204537497,
+  "complete": false,
+  "missing": [
+   [
+    "Accessory",
+    20,
+    0
+   ],
+   [
+    "Accessory",
+    21,
+    0
+   ],
+   [
+    "Accessory",
+    22,
+    0
+   ],
+   [
+    "Accessory",
+    23,
+    0
+   ],
+   [
+    "Accessory",
+    24,
+    0
+   ],
+   [
+    "Accessory",
+    25,
+    0
+   ],
+   [
+    "Accessory",
+    26,
+    0
+   ],
+   [
+    "Accessory",
+    27,
+    0
+   ],
+   [
+    "Accessory",
+    28,
+    0
+   ],
+   [
+    "Accessory",
+    29,
+    0
+   ],
+   [
+    "Accessory",
+    30,
+    0
+   ],
+   [
+    "Accessory",
+    31,
+    0
+   ],
+   [
+    "Accessory",
+    32,
+    0
+   ],
+   [
+    "Accessory",
+    33,
+    0
+   ],
+   [
+    "Accessory",
+    34,
+    0
+   ],
+   [
+    "Accessory",
+    35,
+    0
+   ],
+   [
+    "Accessory",
+    36,
+    0
+   ],
+   [
+    "Accessory",
+    37,
+    0
+   ],
+   [
+    "Accessory",
+    38,
+    0
+   ],
+   [
+    "Accessory",
+    39,
+    0
+   ],
+   [
+    "Accessory",
+    40,
+    0
+   ],
+   [
+    "Accessory",
+    41,
+    0
+   ],
+   [
+    "Accessory",
+    42,
+    0
+   ],
+   [
+    "Accessory",
+    43,
+    0
+   ],
+   [
+    "Accessory",
+    44,
+    0
+   ],
+   [
+    "Accessory",
+    45,
+    0
+   ],
+   [
+    "Accessory",
+    46,
+    0
+   ],
+   [
+    "Accessory",
+    47,
+    0
+   ],
+   [
+    "Accessory",
+    48,
+    0
+   ],
+   [
+    "Accessory",
+    49,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    20,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    21,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    22,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    23,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    24,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    25,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    26,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    27,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    28,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    29,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    30,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    31,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    32,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    33,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    34,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    35,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    36,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    37,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    38,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    39,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    40,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    41,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    42,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    43,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    44,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    45,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    46,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    47,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    48,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    49,
+    0
+   ],
+   [
+    "Toaster",
+    20,
+    0
+   ],
+   [
+    "Toaster",
+    21,
+    0
+   ],
+   [
+    "Toaster",
+    22,
+    0
+   ],
+   [
+    "Toaster",
+    23,
+    0
+   ],
+   [
+    "Toaster",
+    24,
+    0
+   ],
+   [
+    "Toaster",
+    25,
+    0
+   ],
+   [
+    "Toaster",
+    26,
+    0
+   ],
+   [
+    "Toaster",
+    27,
+    0
+   ],
+   [
+    "Toaster",
+    28,
+    0
+   ],
+   [
+    "Toaster",
+    29,
+    0
+   ],
+   [
+    "Toaster",
+    30,
+    0
+   ],
+   [
+    "Toaster",
+    31,
+    0
+   ],
+   [
+    "Toaster",
+    32,
+    0
+   ],
+   [
+    "Toaster",
+    33,
+    0
+   ],
+   [
+    "Toaster",
+    34,
+    0
+   ],
+   [
+    "Toaster",
+    35,
+    0
+   ],
+   [
+    "Toaster",
+    36,
+    0
+   ],
+   [
+    "Toaster",
+    37,
+    0
+   ],
+   [
+    "Toaster",
+    38,
+    0
+   ],
+   [
+    "Toaster",
+    39,
+    0
+   ],
+   [
+    "Toaster",
+    40,
+    0
+   ],
+   [
+    "Toaster",
+    41,
+    0
+   ],
+   [
+    "Toaster",
+    42,
+    0
+   ],
+   [
+    "Toaster",
+    43,
+    0
+   ],
+   [
+    "Toaster",
+    44,
+    0
+   ],
+   [
+    "Toaster",
+    45,
+    0
+   ],
+   [
+    "Toaster",
+    46,
+    0
+   ],
+   [
+    "Toaster",
+    47,
+    0
+   ],
+   [
+    "Toaster",
+    48,
+    0
+   ],
+   [
+    "Toaster",
+    49,
+    0
+   ]
+  ],
+  "runs": [
+   "outputs/e1/1b_*/n0004",
+   "outputs/e1r/1b_*/n0004",
+   "outputs/x/1b_*/s*/n0004",
+   "outputs/x2/1b_*/s*/n0004"
+  ]
+ },
+ "1B alone, N = 6": {
+  "n": 6,
+  "planner": "1b",
+  "quant": "fp16",
+  "episodes": 60,
+  "reached": 5,
+  "mean_cm": 15.224306362580451,
+  "median_cm": 12.0422762570754,
+  "mi325x_planning_s_per_decision": 0.44733943598985204,
+  "complete": false,
+  "missing": [
+   [
+    "Accessory",
+    20,
+    0
+   ],
+   [
+    "Accessory",
+    21,
+    0
+   ],
+   [
+    "Accessory",
+    22,
+    0
+   ],
+   [
+    "Accessory",
+    23,
+    0
+   ],
+   [
+    "Accessory",
+    24,
+    0
+   ],
+   [
+    "Accessory",
+    25,
+    0
+   ],
+   [
+    "Accessory",
+    26,
+    0
+   ],
+   [
+    "Accessory",
+    27,
+    0
+   ],
+   [
+    "Accessory",
+    28,
+    0
+   ],
+   [
+    "Accessory",
+    29,
+    0
+   ],
+   [
+    "Accessory",
+    30,
+    0
+   ],
+   [
+    "Accessory",
+    31,
+    0
+   ],
+   [
+    "Accessory",
+    32,
+    0
+   ],
+   [
+    "Accessory",
+    33,
+    0
+   ],
+   [
+    "Accessory",
+    34,
+    0
+   ],
+   [
+    "Accessory",
+    35,
+    0
+   ],
+   [
+    "Accessory",
+    36,
+    0
+   ],
+   [
+    "Accessory",
+    37,
+    0
+   ],
+   [
+    "Accessory",
+    38,
+    0
+   ],
+   [
+    "Accessory",
+    39,
+    0
+   ],
+   [
+    "Accessory",
+    40,
+    0
+   ],
+   [
+    "Accessory",
+    41,
+    0
+   ],
+   [
+    "Accessory",
+    42,
+    0
+   ],
+   [
+    "Accessory",
+    43,
+    0
+   ],
+   [
+    "Accessory",
+    44,
+    0
+   ],
+   [
+    "Accessory",
+    45,
+    0
+   ],
+   [
+    "Accessory",
+    46,
+    0
+   ],
+   [
+    "Accessory",
+    47,
+    0
+   ],
+   [
+    "Accessory",
+    48,
+    0
+   ],
+   [
+    "Accessory",
+    49,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    20,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    21,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    22,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    23,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    24,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    25,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    26,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    27,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    28,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    29,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    30,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    31,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    32,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    33,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    34,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    35,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    36,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    37,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    38,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    39,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    40,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    41,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    42,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    43,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    44,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    45,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    46,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    47,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    48,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    49,
+    0
+   ],
+   [
+    "Toaster",
+    20,
+    0
+   ],
+   [
+    "Toaster",
+    21,
+    0
+   ],
+   [
+    "Toaster",
+    22,
+    0
+   ],
+   [
+    "Toaster",
+    23,
+    0
+   ],
+   [
+    "Toaster",
+    24,
+    0
+   ],
+   [
+    "Toaster",
+    25,
+    0
+   ],
+   [
+    "Toaster",
+    26,
+    0
+   ],
+   [
+    "Toaster",
+    27,
+    0
+   ],
+   [
+    "Toaster",
+    28,
+    0
+   ],
+   [
+    "Toaster",
+    29,
+    0
+   ],
+   [
+    "Toaster",
+    30,
+    0
+   ],
+   [
+    "Toaster",
+    31,
+    0
+   ],
+   [
+    "Toaster",
+    32,
+    0
+   ],
+   [
+    "Toaster",
+    33,
+    0
+   ],
+   [
+    "Toaster",
+    34,
+    0
+   ],
+   [
+    "Toaster",
+    35,
+    0
+   ],
+   [
+    "Toaster",
+    36,
+    0
+   ],
+   [
+    "Toaster",
+    37,
+    0
+   ],
+   [
+    "Toaster",
+    38,
+    0
+   ],
+   [
+    "Toaster",
+    39,
+    0
+   ],
+   [
+    "Toaster",
+    40,
+    0
+   ],
+   [
+    "Toaster",
+    41,
+    0
+   ],
+   [
+    "Toaster",
+    42,
+    0
+   ],
+   [
+    "Toaster",
+    43,
+    0
+   ],
+   [
+    "Toaster",
+    44,
+    0
+   ],
+   [
+    "Toaster",
+    45,
+    0
+   ],
+   [
+    "Toaster",
+    46,
+    0
+   ],
+   [
+    "Toaster",
+    47,
+    0
+   ],
+   [
+    "Toaster",
+    48,
+    0
+   ],
+   [
+    "Toaster",
+    49,
+    0
+   ]
+  ],
+  "runs": [
+   "outputs/e1/1b_*/n0006",
+   "outputs/e1r/1b_*/n0006",
+   "outputs/x/1b_*/s*/n0006",
+   "outputs/x2/1b_*/s*/n0006"
+  ]
+ },
+ "1B alone, N = 8": {
+  "n": 8,
+  "planner": "1b",
+  "quant": "fp16",
+  "episodes": 60,
+  "reached": 13,
+  "mean_cm": 13.54179620508403,
+  "median_cm": 7.845493905189238,
+  "mi325x_planning_s_per_decision": 0.4854710944268542,
+  "complete": false,
+  "missing": [
+   [
+    "Accessory",
+    20,
+    0
+   ],
+   [
+    "Accessory",
+    21,
+    0
+   ],
+   [
+    "Accessory",
+    22,
+    0
+   ],
+   [
+    "Accessory",
+    23,
+    0
+   ],
+   [
+    "Accessory",
+    24,
+    0
+   ],
+   [
+    "Accessory",
+    25,
+    0
+   ],
+   [
+    "Accessory",
+    26,
+    0
+   ],
+   [
+    "Accessory",
+    27,
+    0
+   ],
+   [
+    "Accessory",
+    28,
+    0
+   ],
+   [
+    "Accessory",
+    29,
+    0
+   ],
+   [
+    "Accessory",
+    30,
+    0
+   ],
+   [
+    "Accessory",
+    31,
+    0
+   ],
+   [
+    "Accessory",
+    32,
+    0
+   ],
+   [
+    "Accessory",
+    33,
+    0
+   ],
+   [
+    "Accessory",
+    34,
+    0
+   ],
+   [
+    "Accessory",
+    35,
+    0
+   ],
+   [
+    "Accessory",
+    36,
+    0
+   ],
+   [
+    "Accessory",
+    37,
+    0
+   ],
+   [
+    "Accessory",
+    38,
+    0
+   ],
+   [
+    "Accessory",
+    39,
+    0
+   ],
+   [
+    "Accessory",
+    40,
+    0
+   ],
+   [
+    "Accessory",
+    41,
+    0
+   ],
+   [
+    "Accessory",
+    42,
+    0
+   ],
+   [
+    "Accessory",
+    43,
+    0
+   ],
+   [
+    "Accessory",
+    44,
+    0
+   ],
+   [
+    "Accessory",
+    45,
+    0
+   ],
+   [
+    "Accessory",
+    46,
+    0
+   ],
+   [
+    "Accessory",
+    47,
+    0
+   ],
+   [
+    "Accessory",
+    48,
+    0
+   ],
+   [
+    "Accessory",
+    49,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    20,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    21,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    22,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    23,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    24,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    25,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    26,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    27,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    28,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    29,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    30,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    31,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    32,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    33,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    34,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    35,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    36,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    37,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    38,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    39,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    40,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    41,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    42,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    43,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    44,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    45,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    46,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    47,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    48,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    49,
+    0
+   ],
+   [
+    "Toaster",
+    20,
+    0
+   ],
+   [
+    "Toaster",
+    21,
+    0
+   ],
+   [
+    "Toaster",
+    22,
+    0
+   ],
+   [
+    "Toaster",
+    23,
+    0
+   ],
+   [
+    "Toaster",
+    24,
+    0
+   ],
+   [
+    "Toaster",
+    25,
+    0
+   ],
+   [
+    "Toaster",
+    26,
+    0
+   ],
+   [
+    "Toaster",
+    27,
+    0
+   ],
+   [
+    "Toaster",
+    28,
+    0
+   ],
+   [
+    "Toaster",
+    29,
+    0
+   ],
+   [
+    "Toaster",
+    30,
+    0
+   ],
+   [
+    "Toaster",
+    31,
+    0
+   ],
+   [
+    "Toaster",
+    32,
+    0
+   ],
+   [
+    "Toaster",
+    33,
+    0
+   ],
+   [
+    "Toaster",
+    34,
+    0
+   ],
+   [
+    "Toaster",
+    35,
+    0
+   ],
+   [
+    "Toaster",
+    36,
+    0
+   ],
+   [
+    "Toaster",
+    37,
+    0
+   ],
+   [
+    "Toaster",
+    38,
+    0
+   ],
+   [
+    "Toaster",
+    39,
+    0
+   ],
+   [
+    "Toaster",
+    40,
+    0
+   ],
+   [
+    "Toaster",
+    41,
+    0
+   ],
+   [
+    "Toaster",
+    42,
+    0
+   ],
+   [
+    "Toaster",
+    43,
+    0
+   ],
+   [
+    "Toaster",
+    44,
+    0
+   ],
+   [
+    "Toaster",
+    45,
+    0
+   ],
+   [
+    "Toaster",
+    46,
+    0
+   ],
+   [
+    "Toaster",
+    47,
+    0
+   ],
+   [
+    "Toaster",
+    48,
+    0
+   ],
+   [
+    "Toaster",
+    49,
+    0
+   ]
+  ],
+  "runs": [
+   "outputs/e1/1b_*/n0008",
+   "outputs/e1r/1b_*/n0008",
+   "outputs/x/1b_*/s*/n0008",
+   "outputs/x2/1b_*/s*/n0008"
+  ]
+ },
+ "1B alone, N = 10": {
+  "n": 10,
+  "planner": "1b",
+  "quant": "fp16",
+  "episodes": 60,
+  "reached": 23,
+  "mean_cm": 10.62849572169131,
+  "median_cm": 6.226919720536227,
+  "mi325x_planning_s_per_decision": 0.5758414465982544,
+  "complete": false,
+  "missing": [
+   [
+    "Accessory",
+    20,
+    0
+   ],
+   [
+    "Accessory",
+    21,
+    0
+   ],
+   [
+    "Accessory",
+    22,
+    0
+   ],
+   [
+    "Accessory",
+    23,
+    0
+   ],
+   [
+    "Accessory",
+    24,
+    0
+   ],
+   [
+    "Accessory",
+    25,
+    0
+   ],
+   [
+    "Accessory",
+    26,
+    0
+   ],
+   [
+    "Accessory",
+    27,
+    0
+   ],
+   [
+    "Accessory",
+    28,
+    0
+   ],
+   [
+    "Accessory",
+    29,
+    0
+   ],
+   [
+    "Accessory",
+    30,
+    0
+   ],
+   [
+    "Accessory",
+    31,
+    0
+   ],
+   [
+    "Accessory",
+    32,
+    0
+   ],
+   [
+    "Accessory",
+    33,
+    0
+   ],
+   [
+    "Accessory",
+    34,
+    0
+   ],
+   [
+    "Accessory",
+    35,
+    0
+   ],
+   [
+    "Accessory",
+    36,
+    0
+   ],
+   [
+    "Accessory",
+    37,
+    0
+   ],
+   [
+    "Accessory",
+    38,
+    0
+   ],
+   [
+    "Accessory",
+    39,
+    0
+   ],
+   [
+    "Accessory",
+    40,
+    0
+   ],
+   [
+    "Accessory",
+    41,
+    0
+   ],
+   [
+    "Accessory",
+    42,
+    0
+   ],
+   [
+    "Accessory",
+    43,
+    0
+   ],
+   [
+    "Accessory",
+    44,
+    0
+   ],
+   [
+    "Accessory",
+    45,
+    0
+   ],
+   [
+    "Accessory",
+    46,
+    0
+   ],
+   [
+    "Accessory",
+    47,
+    0
+   ],
+   [
+    "Accessory",
+    48,
+    0
+   ],
+   [
+    "Accessory",
+    49,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    20,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    21,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    22,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    23,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    24,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    25,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    26,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    27,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    28,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    29,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    30,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    31,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    32,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    33,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    34,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    35,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    36,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    37,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    38,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    39,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    40,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    41,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    42,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    43,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    44,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    45,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    46,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    47,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    48,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    49,
+    0
+   ],
+   [
+    "Toaster",
+    20,
+    0
+   ],
+   [
+    "Toaster",
+    21,
+    0
+   ],
+   [
+    "Toaster",
+    22,
+    0
+   ],
+   [
+    "Toaster",
+    23,
+    0
+   ],
+   [
+    "Toaster",
+    24,
+    0
+   ],
+   [
+    "Toaster",
+    25,
+    0
+   ],
+   [
+    "Toaster",
+    26,
+    0
+   ],
+   [
+    "Toaster",
+    27,
+    0
+   ],
+   [
+    "Toaster",
+    28,
+    0
+   ],
+   [
+    "Toaster",
+    29,
+    0
+   ],
+   [
+    "Toaster",
+    30,
+    0
+   ],
+   [
+    "Toaster",
+    31,
+    0
+   ],
+   [
+    "Toaster",
+    32,
+    0
+   ],
+   [
+    "Toaster",
+    33,
+    0
+   ],
+   [
+    "Toaster",
+    34,
+    0
+   ],
+   [
+    "Toaster",
+    35,
+    0
+   ],
+   [
+    "Toaster",
+    36,
+    0
+   ],
+   [
+    "Toaster",
+    37,
+    0
+   ],
+   [
+    "Toaster",
+    38,
+    0
+   ],
+   [
+    "Toaster",
+    39,
+    0
+   ],
+   [
+    "Toaster",
+    40,
+    0
+   ],
+   [
+    "Toaster",
+    41,
+    0
+   ],
+   [
+    "Toaster",
+    42,
+    0
+   ],
+   [
+    "Toaster",
+    43,
+    0
+   ],
+   [
+    "Toaster",
+    44,
+    0
+   ],
+   [
+    "Toaster",
+    45,
+    0
+   ],
+   [
+    "Toaster",
+    46,
+    0
+   ],
+   [
+    "Toaster",
+    47,
+    0
+   ],
+   [
+    "Toaster",
+    48,
+    0
+   ],
+   [
+    "Toaster",
+    49,
+    0
+   ]
+  ],
+  "runs": [
+   "outputs/e1/1b_*/n0010",
+   "outputs/e1r/1b_*/n0010",
+   "outputs/x/1b_*/s*/n0010",
+   "outputs/x2/1b_*/s*/n0010"
+  ]
+ },
+ "1B alone, N = 12": {
+  "n": 12,
+  "planner": "1b",
+  "quant": "fp16",
+  "episodes": 150,
+  "reached": 70,
+  "mean_cm": 9.28566274127112,
+  "median_cm": 5.624640114699938,
+  "mi325x_planning_s_per_decision": 0.5760625299619277,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/e1/1b_*/n0012",
+   "outputs/e1r/1b_*/n0012",
+   "outputs/x/1b_*/s*/n0012",
+   "outputs/x2/1b_*/s*/n0012"
+  ]
+ },
+ "1B alone, N = 14": {
+  "n": 14,
+  "planner": "1b",
+  "quant": "fp16",
+  "episodes": 60,
+  "reached": 26,
+  "mean_cm": 10.533370561155468,
+  "median_cm": 6.087792054084898,
+  "mi325x_planning_s_per_decision": 0.5936041262476162,
+  "complete": false,
+  "missing": [
+   [
+    "Accessory",
+    20,
+    0
+   ],
+   [
+    "Accessory",
+    21,
+    0
+   ],
+   [
+    "Accessory",
+    22,
+    0
+   ],
+   [
+    "Accessory",
+    23,
+    0
+   ],
+   [
+    "Accessory",
+    24,
+    0
+   ],
+   [
+    "Accessory",
+    25,
+    0
+   ],
+   [
+    "Accessory",
+    26,
+    0
+   ],
+   [
+    "Accessory",
+    27,
+    0
+   ],
+   [
+    "Accessory",
+    28,
+    0
+   ],
+   [
+    "Accessory",
+    29,
+    0
+   ],
+   [
+    "Accessory",
+    30,
+    0
+   ],
+   [
+    "Accessory",
+    31,
+    0
+   ],
+   [
+    "Accessory",
+    32,
+    0
+   ],
+   [
+    "Accessory",
+    33,
+    0
+   ],
+   [
+    "Accessory",
+    34,
+    0
+   ],
+   [
+    "Accessory",
+    35,
+    0
+   ],
+   [
+    "Accessory",
+    36,
+    0
+   ],
+   [
+    "Accessory",
+    37,
+    0
+   ],
+   [
+    "Accessory",
+    38,
+    0
+   ],
+   [
+    "Accessory",
+    39,
+    0
+   ],
+   [
+    "Accessory",
+    40,
+    0
+   ],
+   [
+    "Accessory",
+    41,
+    0
+   ],
+   [
+    "Accessory",
+    42,
+    0
+   ],
+   [
+    "Accessory",
+    43,
+    0
+   ],
+   [
+    "Accessory",
+    44,
+    0
+   ],
+   [
+    "Accessory",
+    45,
+    0
+   ],
+   [
+    "Accessory",
+    46,
+    0
+   ],
+   [
+    "Accessory",
+    47,
+    0
+   ],
+   [
+    "Accessory",
+    48,
+    0
+   ],
+   [
+    "Accessory",
+    49,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    20,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    21,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    22,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    23,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    24,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    25,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    26,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    27,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    28,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    29,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    30,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    31,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    32,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    33,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    34,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    35,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    36,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    37,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    38,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    39,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    40,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    41,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    42,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    43,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    44,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    45,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    46,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    47,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    48,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    49,
+    0
+   ],
+   [
+    "Toaster",
+    20,
+    0
+   ],
+   [
+    "Toaster",
+    21,
+    0
+   ],
+   [
+    "Toaster",
+    22,
+    0
+   ],
+   [
+    "Toaster",
+    23,
+    0
+   ],
+   [
+    "Toaster",
+    24,
+    0
+   ],
+   [
+    "Toaster",
+    25,
+    0
+   ],
+   [
+    "Toaster",
+    26,
+    0
+   ],
+   [
+    "Toaster",
+    27,
+    0
+   ],
+   [
+    "Toaster",
+    28,
+    0
+   ],
+   [
+    "Toaster",
+    29,
+    0
+   ],
+   [
+    "Toaster",
+    30,
+    0
+   ],
+   [
+    "Toaster",
+    31,
+    0
+   ],
+   [
+    "Toaster",
+    32,
+    0
+   ],
+   [
+    "Toaster",
+    33,
+    0
+   ],
+   [
+    "Toaster",
+    34,
+    0
+   ],
+   [
+    "Toaster",
+    35,
+    0
+   ],
+   [
+    "Toaster",
+    36,
+    0
+   ],
+   [
+    "Toaster",
+    37,
+    0
+   ],
+   [
+    "Toaster",
+    38,
+    0
+   ],
+   [
+    "Toaster",
+    39,
+    0
+   ],
+   [
+    "Toaster",
+    40,
+    0
+   ],
+   [
+    "Toaster",
+    41,
+    0
+   ],
+   [
+    "Toaster",
+    42,
+    0
+   ],
+   [
+    "Toaster",
+    43,
+    0
+   ],
+   [
+    "Toaster",
+    44,
+    0
+   ],
+   [
+    "Toaster",
+    45,
+    0
+   ],
+   [
+    "Toaster",
+    46,
+    0
+   ],
+   [
+    "Toaster",
+    47,
+    0
+   ],
+   [
+    "Toaster",
+    48,
+    0
+   ],
+   [
+    "Toaster",
+    49,
+    0
+   ]
+  ],
+  "runs": [
+   "outputs/e1/1b_*/n0014",
+   "outputs/e1r/1b_*/n0014",
+   "outputs/x/1b_*/s*/n0014",
+   "outputs/x2/1b_*/s*/n0014"
+  ]
+ },
+ "1B alone, N = 16": {
+  "n": 16,
+  "planner": "1b",
+  "quant": "fp16",
+  "episodes": 150,
+  "reached": 75,
+  "mean_cm": 8.33293002087685,
+  "median_cm": 5.038053591605492,
+  "mi325x_planning_s_per_decision": 0.6420051827324399,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/e1/1b_*/n0016",
+   "outputs/e1r/1b_*/n0016",
+   "outputs/x/1b_*/s*/n0016",
+   "outputs/x2/1b_*/s*/n0016"
+  ]
+ },
+ "1B alone, N = 20": {
+  "n": 20,
+  "planner": "1b",
+  "quant": "fp16",
+  "episodes": 150,
+  "reached": 86,
+  "mean_cm": 7.839123473978886,
+  "median_cm": 4.597779876093087,
+  "mi325x_planning_s_per_decision": 0.9345639854977708,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/e1/1b_*/n0020",
+   "outputs/e1r/1b_*/n0020",
+   "outputs/x/1b_*/s*/n0020",
+   "outputs/x2/1b_*/s*/n0020"
+  ]
+ },
+ "1B alone, N = 24": {
+  "n": 24,
+  "planner": "1b",
+  "quant": "fp16",
+  "episodes": 150,
+  "reached": 89,
+  "mean_cm": 7.905072512206968,
+  "median_cm": 3.80194281795304,
+  "mi325x_planning_s_per_decision": 1.0139484171243385,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/e1/1b_*/n0024",
+   "outputs/e1r/1b_*/n0024",
+   "outputs/x/1b_*/s*/n0024",
+   "outputs/x2/1b_*/s*/n0024"
+  ]
+ },
+ "1B alone, N = 32": {
+  "n": 32,
+  "planner": "1b",
+  "quant": "fp16",
+  "episodes": 150,
+  "reached": 88,
+  "mean_cm": 7.192450268903535,
+  "median_cm": 4.032632875466149,
+  "mi325x_planning_s_per_decision": 1.1469712711363294,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/e1/1b_*/n0032",
+   "outputs/e1r/1b_*/n0032",
+   "outputs/x/1b_*/s*/n0032",
+   "outputs/x2/1b_*/s*/n0032"
+  ]
+ },
+ "1B alone, N = 48": {
+  "n": 48,
+  "planner": "1b",
+  "quant": "fp16",
+  "episodes": 150,
+  "reached": 103,
+  "mean_cm": 6.7855746467508045,
+  "median_cm": 3.5331021203545845,
+  "mi325x_planning_s_per_decision": 1.6525392544351052,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/e1/1b_*/n0048",
+   "outputs/e1r/1b_*/n0048",
+   "outputs/x/1b_*/s*/n0048",
+   "outputs/x2/1b_*/s*/n0048"
+  ]
+ },
+ "1B alone, N = 64": {
+  "n": 64,
+  "planner": "1b",
+  "quant": "fp16",
+  "episodes": 150,
+  "reached": 112,
+  "mean_cm": 6.113363347303513,
+  "median_cm": 2.955762478146127,
+  "mi325x_planning_s_per_decision": 2.201770890039188,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/e1/1b_*/n0064",
+   "outputs/e1r/1b_*/n0064",
+   "outputs/x/1b_*/s*/n0064",
+   "outputs/x2/1b_*/s*/n0064"
+  ]
+ },
+ "1B alone, N = 128": {
+  "n": 128,
+  "planner": "1b",
+  "quant": "fp16",
+  "episodes": 60,
+  "reached": 42,
+  "mean_cm": 8.356207691997387,
+  "median_cm": 3.6276233694810145,
+  "mi325x_planning_s_per_decision": 4.299568781326555,
+  "complete": false,
+  "missing": [
+   [
+    "Accessory",
+    20,
+    0
+   ],
+   [
+    "Accessory",
+    21,
+    0
+   ],
+   [
+    "Accessory",
+    22,
+    0
+   ],
+   [
+    "Accessory",
+    23,
+    0
+   ],
+   [
+    "Accessory",
+    24,
+    0
+   ],
+   [
+    "Accessory",
+    25,
+    0
+   ],
+   [
+    "Accessory",
+    26,
+    0
+   ],
+   [
+    "Accessory",
+    27,
+    0
+   ],
+   [
+    "Accessory",
+    28,
+    0
+   ],
+   [
+    "Accessory",
+    29,
+    0
+   ],
+   [
+    "Accessory",
+    30,
+    0
+   ],
+   [
+    "Accessory",
+    31,
+    0
+   ],
+   [
+    "Accessory",
+    32,
+    0
+   ],
+   [
+    "Accessory",
+    33,
+    0
+   ],
+   [
+    "Accessory",
+    34,
+    0
+   ],
+   [
+    "Accessory",
+    35,
+    0
+   ],
+   [
+    "Accessory",
+    36,
+    0
+   ],
+   [
+    "Accessory",
+    37,
+    0
+   ],
+   [
+    "Accessory",
+    38,
+    0
+   ],
+   [
+    "Accessory",
+    39,
+    0
+   ],
+   [
+    "Accessory",
+    40,
+    0
+   ],
+   [
+    "Accessory",
+    41,
+    0
+   ],
+   [
+    "Accessory",
+    42,
+    0
+   ],
+   [
+    "Accessory",
+    43,
+    0
+   ],
+   [
+    "Accessory",
+    44,
+    0
+   ],
+   [
+    "Accessory",
+    45,
+    0
+   ],
+   [
+    "Accessory",
+    46,
+    0
+   ],
+   [
+    "Accessory",
+    47,
+    0
+   ],
+   [
+    "Accessory",
+    48,
+    0
+   ],
+   [
+    "Accessory",
+    49,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    20,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    21,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    22,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    23,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    24,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    25,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    26,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    27,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    28,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    29,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    30,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    31,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    32,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    33,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    34,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    35,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    36,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    37,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    38,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    39,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    40,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    41,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    42,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    43,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    44,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    45,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    46,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    47,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    48,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    49,
+    0
+   ],
+   [
+    "Toaster",
+    20,
+    0
+   ],
+   [
+    "Toaster",
+    21,
+    0
+   ],
+   [
+    "Toaster",
+    22,
+    0
+   ],
+   [
+    "Toaster",
+    23,
+    0
+   ],
+   [
+    "Toaster",
+    24,
+    0
+   ],
+   [
+    "Toaster",
+    25,
+    0
+   ],
+   [
+    "Toaster",
+    26,
+    0
+   ],
+   [
+    "Toaster",
+    27,
+    0
+   ],
+   [
+    "Toaster",
+    28,
+    0
+   ],
+   [
+    "Toaster",
+    29,
+    0
+   ],
+   [
+    "Toaster",
+    30,
+    0
+   ],
+   [
+    "Toaster",
+    31,
+    0
+   ],
+   [
+    "Toaster",
+    32,
+    0
+   ],
+   [
+    "Toaster",
+    33,
+    0
+   ],
+   [
+    "Toaster",
+    34,
+    0
+   ],
+   [
+    "Toaster",
+    35,
+    0
+   ],
+   [
+    "Toaster",
+    36,
+    0
+   ],
+   [
+    "Toaster",
+    37,
+    0
+   ],
+   [
+    "Toaster",
+    38,
+    0
+   ],
+   [
+    "Toaster",
+    39,
+    0
+   ],
+   [
+    "Toaster",
+    40,
+    0
+   ],
+   [
+    "Toaster",
+    41,
+    0
+   ],
+   [
+    "Toaster",
+    42,
+    0
+   ],
+   [
+    "Toaster",
+    43,
+    0
+   ],
+   [
+    "Toaster",
+    44,
+    0
+   ],
+   [
+    "Toaster",
+    45,
+    0
+   ],
+   [
+    "Toaster",
+    46,
+    0
+   ],
+   [
+    "Toaster",
+    47,
+    0
+   ],
+   [
+    "Toaster",
+    48,
+    0
+   ],
+   [
+    "Toaster",
+    49,
+    0
+   ]
+  ],
+  "runs": [
+   "outputs/e1/1b_*/n0128",
+   "outputs/e1r/1b_*/n0128",
+   "outputs/x/1b_*/s*/n0128",
+   "outputs/x2/1b_*/s*/n0128"
+  ]
+ },
+ "1B alone, N = 256": {
+  "n": 256,
+  "planner": "1b",
+  "quant": "fp16",
+  "episodes": 60,
+  "reached": 43,
+  "mean_cm": 7.610072070636815,
+  "median_cm": 2.9244240849361356,
+  "mi325x_planning_s_per_decision": 8.194221911858495,
+  "complete": false,
+  "missing": [
+   [
+    "Accessory",
+    20,
+    0
+   ],
+   [
+    "Accessory",
+    21,
+    0
+   ],
+   [
+    "Accessory",
+    22,
+    0
+   ],
+   [
+    "Accessory",
+    23,
+    0
+   ],
+   [
+    "Accessory",
+    24,
+    0
+   ],
+   [
+    "Accessory",
+    25,
+    0
+   ],
+   [
+    "Accessory",
+    26,
+    0
+   ],
+   [
+    "Accessory",
+    27,
+    0
+   ],
+   [
+    "Accessory",
+    28,
+    0
+   ],
+   [
+    "Accessory",
+    29,
+    0
+   ],
+   [
+    "Accessory",
+    30,
+    0
+   ],
+   [
+    "Accessory",
+    31,
+    0
+   ],
+   [
+    "Accessory",
+    32,
+    0
+   ],
+   [
+    "Accessory",
+    33,
+    0
+   ],
+   [
+    "Accessory",
+    34,
+    0
+   ],
+   [
+    "Accessory",
+    35,
+    0
+   ],
+   [
+    "Accessory",
+    36,
+    0
+   ],
+   [
+    "Accessory",
+    37,
+    0
+   ],
+   [
+    "Accessory",
+    38,
+    0
+   ],
+   [
+    "Accessory",
+    39,
+    0
+   ],
+   [
+    "Accessory",
+    40,
+    0
+   ],
+   [
+    "Accessory",
+    41,
+    0
+   ],
+   [
+    "Accessory",
+    42,
+    0
+   ],
+   [
+    "Accessory",
+    43,
+    0
+   ],
+   [
+    "Accessory",
+    44,
+    0
+   ],
+   [
+    "Accessory",
+    45,
+    0
+   ],
+   [
+    "Accessory",
+    46,
+    0
+   ],
+   [
+    "Accessory",
+    47,
+    0
+   ],
+   [
+    "Accessory",
+    48,
+    0
+   ],
+   [
+    "Accessory",
+    49,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    20,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    21,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    22,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    23,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    24,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    25,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    26,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    27,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    28,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    29,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    30,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    31,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    32,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    33,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    34,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    35,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    36,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    37,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    38,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    39,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    40,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    41,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    42,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    43,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    44,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    45,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    46,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    47,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    48,
+    0
+   ],
+   [
+    "CoffeeMachine",
+    49,
+    0
+   ],
+   [
+    "Toaster",
+    20,
+    0
+   ],
+   [
+    "Toaster",
+    21,
+    0
+   ],
+   [
+    "Toaster",
+    22,
+    0
+   ],
+   [
+    "Toaster",
+    23,
+    0
+   ],
+   [
+    "Toaster",
+    24,
+    0
+   ],
+   [
+    "Toaster",
+    25,
+    0
+   ],
+   [
+    "Toaster",
+    26,
+    0
+   ],
+   [
+    "Toaster",
+    27,
+    0
+   ],
+   [
+    "Toaster",
+    28,
+    0
+   ],
+   [
+    "Toaster",
+    29,
+    0
+   ],
+   [
+    "Toaster",
+    30,
+    0
+   ],
+   [
+    "Toaster",
+    31,
+    0
+   ],
+   [
+    "Toaster",
+    32,
+    0
+   ],
+   [
+    "Toaster",
+    33,
+    0
+   ],
+   [
+    "Toaster",
+    34,
+    0
+   ],
+   [
+    "Toaster",
+    35,
+    0
+   ],
+   [
+    "Toaster",
+    36,
+    0
+   ],
+   [
+    "Toaster",
+    37,
+    0
+   ],
+   [
+    "Toaster",
+    38,
+    0
+   ],
+   [
+    "Toaster",
+    39,
+    0
+   ],
+   [
+    "Toaster",
+    40,
+    0
+   ],
+   [
+    "Toaster",
+    41,
+    0
+   ],
+   [
+    "Toaster",
+    42,
+    0
+   ],
+   [
+    "Toaster",
+    43,
+    0
+   ],
+   [
+    "Toaster",
+    44,
+    0
+   ],
+   [
+    "Toaster",
+    45,
+    0
+   ],
+   [
+    "Toaster",
+    46,
+    0
+   ],
+   [
+    "Toaster",
+    47,
+    0
+   ],
+   [
+    "Toaster",
+    48,
+    0
+   ],
+   [
+    "Toaster",
+    49,
+    0
+   ]
+  ],
+  "runs": [
+   "outputs/e1/1b_*/n0256",
+   "outputs/e1r/1b_*/n0256",
+   "outputs/x/1b_*/s*/n0256",
+   "outputs/x2/1b_*/s*/n0256"
+  ]
+ },
+ "22M + 1B, N = 64": {
+  "n": 64,
+  "planner": "22m+1b",
+  "quant": "fp16",
+  "episodes": 150,
+  "reached": 109,
+  "mean_cm": 6.367302569984125,
+  "median_cm": 3.355150366905307,
+  "mi325x_planning_s_per_decision": 0.9154196283363732,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/e4/22m_1b_*/n0064",
+   "outputs/e4r/22m_1b_*/n0064",
+   "outputs/x/22m_1b_*/s*/n0064"
+  ]
+ },
+ "50M + 1B, N = 64": {
+  "n": 64,
+  "planner": "50m+1b",
+  "quant": "fp16",
+  "episodes": 150,
+  "reached": 113,
+  "mean_cm": 6.091973964989554,
+  "median_cm": 2.5441002071575745,
+  "mi325x_planning_s_per_decision": 1.0300802397270066,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/e4/50m_1b_*/n0064",
+   "outputs/e4r/50m_1b_*/n0064",
+   "outputs/x/50m_1b_*/s*/n0064"
+  ]
+ },
+ "22M alone, N = 64": {
+  "n": 64,
+  "planner": "22m",
+  "quant": "fp16",
+  "episodes": 150,
+  "reached": 90,
+  "mean_cm": 7.021068250778409,
+  "median_cm": 4.357812038625497,
+  "mi325x_planning_s_per_decision": 0.37281148758377336,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/e4/22m_[CTA]*/n0064",
+   "outputs/e4r/22m_[CTA]*/n0064",
+   "outputs/x/22m_[CTA]*/s*/n0064"
+  ]
+ },
+ "50M alone, N = 64": {
+  "n": 64,
+  "planner": "50m",
+  "quant": "fp16",
+  "episodes": 150,
+  "reached": 109,
+  "mean_cm": 6.478477708986563,
+  "median_cm": 2.975905196630296,
+  "mi325x_planning_s_per_decision": 0.4772471069057671,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/e4/50m_[CTA]*/n0064",
+   "outputs/e4r/50m_[CTA]*/n0064",
+   "outputs/x/50m_[CTA]*/s*/n0064"
+  ]
+ },
+ "W8A8 1B alone, N = 64": {
+  "n": 64,
+  "planner": "1b",
+  "quant": "w8a8_smooth",
+  "episodes": 150,
+  "reached": 110,
+  "mean_cm": 6.134409527261481,
+  "median_cm": 2.9312797763898617,
+  "mi325x_planning_s_per_decision": 2.615379937254608,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/e5/1bint8_*/n0064",
+   "outputs/e5r/1bint8_*/n0064",
+   "outputs/x2/1bint8_*/s*/n0064"
+  ],
+  "paired": {
+   "reference": "1B alone, N = 64",
+   "n": 150,
+   "mean": 0.021046179957969827,
+   "lo": -0.7681510250425804,
+   "hi": 0.8323248557395281,
+   "reached_fewer": 2,
+   "verdict": "keeps"
+  }
+ },
+ "22M + W8A8 1B, N = 64": {
+  "n": 64,
+  "planner": "22m+1b",
+  "quant": "w8a8_smooth",
+  "episodes": 150,
+  "reached": 108,
+  "mean_cm": 6.406057833755631,
+  "median_cm": 2.9725397106558797,
+  "mi325x_planning_s_per_decision": 1.3620035943392819,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/e5/22m_1bint8_*/n0064",
+   "outputs/e5r/22m_1bint8_*/n0064",
+   "outputs/x2/22m_1bint8_*/s*/n0064"
+  ],
+  "paired": {
+   "reference": "22M + 1B, N = 64",
+   "n": 150,
+   "mean": 0.038755263771506135,
+   "lo": -0.7221325218342972,
+   "hi": 0.7813462821226547,
+   "reached_fewer": 1,
+   "verdict": "keeps"
+  }
+ },
+ "distilled 22M + 1B, N = 64": {
+  "n": 64,
+  "planner": "distilled22m+1b",
+  "quant": "fp16",
+  "episodes": 150,
+  "reached": 111,
+  "mean_cm": 5.877443684016796,
+  "median_cm": 2.6325461764160867,
+  "mi325x_planning_s_per_decision": 0.8912927620283638,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/d4/feat_1b_*/n0064",
+   "outputs/d4r/feat_1b_*/n0064",
+   "outputs/dx/feat_1b_*/s*/n0064"
+  ],
+  "paired": {
+   "reference": "1B alone, N = 64",
+   "n": 150,
+   "mean": -0.23591966328671551,
+   "lo": -1.1922228979924556,
+   "hi": 0.6815150192319911,
+   "reached_fewer": 1,
+   "verdict": "keeps"
+  }
+ },
+ "distilled 22M alone, N = 64": {
+  "n": 64,
+  "planner": "distilled22m",
+  "quant": "fp16",
+  "episodes": 150,
+  "reached": 114,
+  "mean_cm": 6.165687626816147,
+  "median_cm": 3.0418648295991715,
+  "mi325x_planning_s_per_decision": 0.3592283139142091,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/d4/feat_[CTA]*/n0064",
+   "outputs/d4r/feat_[CTA]*/n0064",
+   "outputs/dx/feat_[CTA]*/s*/n0064"
+  ],
+  "paired": {
+   "reference": "1B alone, N = 64",
+   "n": 150,
+   "mean": 0.05232427951263514,
+   "lo": -0.7548170644788701,
+   "hi": 0.8416964238482152,
+   "reached_fewer": -2,
+   "verdict": "keeps"
+  }
+ },
+ "W8A8 smoothboth 1B alone, N = 64": {
+  "n": 64,
+  "planner": "1b",
+  "quant": "w8a8_smoothboth",
+  "episodes": 150,
+  "reached": 110,
+  "mean_cm": 6.187831344449001,
+  "median_cm": 3.2344788303727654,
+  "mi325x_planning_s_per_decision": 2.5633586947557734,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/x3/1bsb_*/s*/n0064"
+  ],
+  "paired": {
+   "reference": "1B alone, N = 64",
+   "n": 150,
+   "mean": 0.07446799714548917,
+   "lo": -0.7522483391371021,
+   "hi": 0.9021260096972028,
+   "reached_fewer": 2,
+   "verdict": "keeps"
+  },
+  "paired_also": [
+   {
+    "reference": "W8A8 1B alone, N = 64",
+    "n": 150,
+    "mean": 0.05342181718751933,
+    "lo": -0.5621314041167634,
+    "hi": 0.6911288682937252,
+    "reached_fewer": 0,
+    "verdict": "keeps"
+   }
+  ]
+ },
+ "22M + W8A8 smoothboth 1B, N = 64": {
+  "n": 64,
+  "planner": "22m+1b",
+  "quant": "w8a8_smoothboth",
+  "episodes": 150,
+  "reached": 112,
+  "mean_cm": 6.144435675902478,
+  "median_cm": 2.899511225058278,
+  "mi325x_planning_s_per_decision": 1.3754034477589692,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/x3/22m_1bsb_*/s*/n0064"
+  ],
+  "paired": {
+   "reference": "22M + 1B, N = 64",
+   "n": 150,
+   "mean": -0.22286689408164817,
+   "lo": -1.047172532563408,
+   "hi": 0.6314203143742858,
+   "reached_fewer": -3,
+   "verdict": "keeps"
+  },
+  "paired_also": [
+   {
+    "reference": "22M + W8A8 1B, N = 64",
+    "n": 150,
+    "mean": -0.26162215785315435,
+    "lo": -0.864301923094875,
+    "hi": 0.3548015198886516,
+    "reached_fewer": -4,
+    "verdict": "keeps"
+   }
+  ]
+ },
+ "distilled 22M + W8A8 1B, N = 64": {
+  "n": 64,
+  "planner": "distilled22m+1b",
+  "quant": "w8a8_smooth",
+  "episodes": 150,
+  "reached": 107,
+  "mean_cm": 6.4594818472157876,
+  "median_cm": 2.7135838795823566,
+  "mi325x_planning_s_per_decision": 1.3135448412705835,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/d5/feat_1bint8_*/n0064",
+   "outputs/d5r/feat_1bint8_*/n0064",
+   "outputs/x3/feat_1bint8_*/s*/n0064"
+  ],
+  "paired": {
+   "reference": "1B alone, N = 64",
+   "n": 150,
+   "mean": 0.3461184999122762,
+   "lo": -0.6362150668414404,
+   "hi": 1.3108826442195962,
+   "reached_fewer": 5,
+   "verdict": "keeps"
+  },
+  "paired_also": [
+   {
+    "reference": "distilled 22M + 1B, N = 64",
+    "n": 150,
+    "mean": 0.5820381631989917,
+    "lo": -0.044591519060549145,
+    "hi": 1.2009001465155311,
+    "reached_fewer": 4,
+    "verdict": "keeps"
+   },
+   {
+    "reference": "22M + W8A8 1B, N = 64",
+    "n": 150,
+    "mean": 0.05342401346015634,
+    "lo": -0.7443096269433294,
+    "hi": 0.8677665953237499,
+    "reached_fewer": 1,
+    "verdict": "keeps"
+   }
+  ]
+ },
+ "distilled 22M + W8A8 smoothboth 1B, N = 64": {
+  "n": 64,
+  "planner": "distilled22m+1b",
+  "quant": "w8a8_smoothboth",
+  "episodes": 150,
+  "reached": 107,
+  "mean_cm": 6.341065646536694,
+  "median_cm": 2.9594933848715956,
+  "mi325x_planning_s_per_decision": 1.3338433596809045,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/x3/feat_1bsb_*/s*/n0064"
+  ],
+  "paired": {
+   "reference": "1B alone, N = 64",
+   "n": 150,
+   "mean": 0.2277022992331823,
+   "lo": -0.7027749042819688,
+   "hi": 1.1357420876378619,
+   "reached_fewer": 5,
+   "verdict": "keeps"
+  },
+  "paired_also": [
+   {
+    "reference": "distilled 22M + 1B, N = 64",
+    "n": 150,
+    "mean": 0.46362196251989785,
+    "lo": -0.10904311780580145,
+    "hi": 1.091148973376386,
+    "reached_fewer": 4,
+    "verdict": "keeps"
+   },
+   {
+    "reference": "22M + W8A8 1B, N = 64",
+    "n": 150,
+    "mean": -0.06499218721893747,
+    "lo": -0.8533170314242204,
+    "hi": 0.750313845822553,
+    "reached_fewer": 1,
+    "verdict": "keeps"
+   }
+  ]
+ },
+ "distilled 22M + W8A8 QuaRot 1B, N = 64": {
+  "n": 64,
+  "planner": "distilled22m+1b",
+  "quant": "quarot_w8a8_fused",
+  "episodes": 150,
+  "reached": 111,
+  "mean_cm": 6.0895836735973825,
+  "median_cm": 2.449259210910208,
+  "mi325x_planning_s_per_decision": 1.6870770442401408,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/x3/feat_1bqr_*/s*/n0064"
+  ],
+  "paired": {
+   "reference": "1B alone, N = 64",
+   "n": 150,
+   "mean": -0.023779673706129874,
+   "lo": -0.983355779193603,
+   "hi": 0.8930009705911514,
+   "reached_fewer": 1,
+   "verdict": "keeps"
+  },
+  "paired_also": [
+   {
+    "reference": "distilled 22M + 1B, N = 64",
+    "n": 150,
+    "mean": 0.21213998958058575,
+    "lo": -0.25428280213745635,
+    "hi": 0.6949197567413123,
+    "reached_fewer": 0,
+    "verdict": "keeps"
+   },
+   {
+    "reference": "22M + W8A8 1B, N = 64",
+    "n": 150,
+    "mean": -0.3164741601582497,
+    "lo": -1.084972976688351,
+    "hi": 0.46400825995545547,
+    "reached_fewer": -3,
+    "verdict": "keeps"
+   }
+  ]
+ },
+ "distilled 22M + W8A8 QuaRot offline 1B, N = 64": {
+  "n": 64,
+  "planner": "distilled22m+1b",
+  "quant": "quarot_w8a8_fused_offline",
+  "episodes": 150,
+  "reached": 109,
+  "mean_cm": 6.529883273671689,
+  "median_cm": 2.6003596879451867,
+  "mi325x_planning_s_per_decision": 1.4866395082598318,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/x3/feat_1bqo_*/s*/n0064"
+  ],
+  "paired": {
+   "reference": "1B alone, N = 64",
+   "n": 150,
+   "mean": 0.41651992636817664,
+   "lo": -0.571042999120548,
+   "hi": 1.4131635366948232,
+   "reached_fewer": 3,
+   "verdict": "keeps"
+  },
+  "paired_also": [
+   {
+    "reference": "distilled 22M + 1B, N = 64",
+    "n": 150,
+    "mean": 0.6524395896548922,
+    "lo": 0.08092750048968674,
+    "hi": 1.3231694851346545,
+    "reached_fewer": 2,
+    "verdict": "loses"
+   },
+   {
+    "reference": "22M + W8A8 1B, N = 64",
+    "n": 150,
+    "mean": 0.12382543991605686,
+    "lo": -0.52366416089129,
+    "hi": 0.7775813480078081,
+    "reached_fewer": -1,
+    "verdict": "keeps"
+   }
+  ]
+ },
+ "W8A8 QuaRot 1B alone, N = 64": {
+  "n": 64,
+  "planner": "1b",
+  "quant": "quarot_w8a8_fused",
+  "episodes": 150,
+  "reached": 108,
+  "mean_cm": 6.6798131543700725,
+  "median_cm": 2.9725422287780177,
+  "mi325x_planning_s_per_decision": 3.018923013871172,
+  "complete": true,
+  "missing": [],
+  "runs": [
+   "outputs/x3/1bqr_*/s*/n0064"
+  ],
+  "paired": {
+   "reference": "1B alone, N = 64",
+   "n": 150,
+   "mean": 0.5664498070665609,
+   "lo": 0.05988882177356828,
+   "hi": 1.1264289250193111,
+   "reached_fewer": 4,
+   "verdict": "loses"
+  },
+  "paired_also": [
+   {
+    "reference": "W8A8 1B alone, N = 64",
+    "n": 150,
+    "mean": 0.545403627108591,
+    "lo": -0.2380326345768793,
+    "hi": 1.3084128185541906,
+    "reached_fewer": 2,
+    "verdict": "keeps"
+   }
+  ]
+ }
+}

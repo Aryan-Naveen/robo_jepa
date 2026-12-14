@@ -517,6 +517,95 @@ class ExperimentsTest(unittest.TestCase):
         expect = -(1 - plans.sum(-1).cumsum(1)).abs()
         self.assertTrue(torch.allclose(running[..., 0], expect))
 
+    def test_cascade_draft_checkpoint_and_quant(self):
+        """A draft from a custom checkpoint directory (a distilled draft), and a draft variant of its own (e.g. an
+        fp16 draft under an int8 target). Without the options the draft is the released file in the target's variant."""
+        from unittest import mock
+        base = ["run", "--task", "obstacle_reach", "--samples", "64", "--output", "/tmp/x",
+                "--cascade-draft", "22m", "--rescore", "16"]
+        with mock.patch("pathlib.Path.is_file", return_value=True):
+            default = ladder(parser().parse_args(base + ["--quant", "w8a8_fused"]))[0]
+            custom = ladder(parser().parse_args(base + ["--cascade-draft-checkpoint", "/tmp/ckpt"]))[0]
+            mixed = ladder(parser().parse_args(base + ["--quant", "w8a8_fused", "--cascade-draft-quant", "fp16"]))[0]
+        self.assertEqual(default["cascade_draft_quant"], "w8a8_fused")
+        self.assertNotIn("cascade_draft_checkpoint", default)  # older configs still --resume
+        self.assertTrue(default["cascade_draft_dir"].endswith("wm-scaling-22m-norms"))
+        self.assertEqual((custom["cascade_draft_dir"], custom["cascade_draft_weights"],
+                          custom["cascade_draft_checkpoint"]), ("/tmp/ckpt", "world_model.pth.tar", "/tmp/ckpt"))
+        self.assertEqual((mixed["quant"], mixed["cascade_draft_quant"]), ("w8a8_fused", "fp16"))
+        for extra in (["--cascade-draft-checkpoint", "/tmp/ckpt"], ["--cascade-draft-quant", "fp16"]):
+            with self.assertRaises(ValueError):  # both need a draft model
+                ladder(parser().parse_args(base[:7] + extra))
+        with self.assertRaises(FileNotFoundError):
+            ladder(parser().parse_args(base + ["--cascade-draft-checkpoint", "/nonexistent/ckpt"]))
+
+    def test_hardware_versions_name_the_gpu_stack(self):
+        """hardware.json says which GPU stack ran: CUDA on NVIDIA, ROCm (HIP) on AMD; the other is None."""
+        import torch
+        from experiments.instrument import versions
+        v = versions()
+        self.assertEqual(v["torch"], torch.__version__)
+        self.assertEqual(v["cuda"], torch.version.cuda)
+        self.assertEqual(v["rocm"], getattr(torch.version, "hip", None))
+        self.assertIn("gpu", v)
+
+    def test_hardware_versions_record_the_rope_mode(self):
+        """hardware.json names the RoPE path the planner ran (RJ_ROPE; the reference path is "off")."""
+        from app.robo_jepa.robo_jepa.models.utils import modules
+        from experiments.instrument import versions
+        self.assertEqual(versions()["rope"], modules.ROPE_MODE)
+
+    def test_save_contexts_option(self):
+        self.assertTrue(config("--save-contexts")["save_contexts"])
+        self.assertNotIn("save_contexts", config())  # older configs still --resume
+        with self.assertRaises(ValueError):  # the recorder is for the target-only planner
+            config("--save-contexts", "--surrogate-draft", "--rescore", "8")
+
+    def test_context_snapshot(self):
+        """What a decision started from, as CPU copies: enough to rebuild any model's KV-cached state later."""
+        import torch
+        from types import SimpleNamespace
+        from experiments.cascade_planner import DraftContext
+        ctx = DraftContext()
+        ctx.recording = True
+        ctx.records = [(torch.ones(1, 1, 7), torch.zeros(1, 1, 2, 3), torch.zeros(1, 1, 7)),
+                       (torch.ones(1, 1, 7) * 2, torch.ones(1, 1, 2, 3), None)]
+        state = SimpleNamespace(cache=object(), features=torch.full((1, 1, 2, 3), 5.0), states=torch.ones(1, 1, 7),
+                                view_map=torch.tensor([[0, 2]]), embodiment_ids=torch.tensor([[3]]))
+        snap = ctx.snapshot(state)
+        self.assertFalse(ctx.recording)  # the warm-up is over once a decision reads it
+        self.assertEqual([float(w["action"].mean()) for w in snap["warmup"]], [1.0, 2.0])
+        self.assertEqual(float(snap["warmup"][1]["features"].mean()), 1.0)
+        self.assertIsNone(snap["warmup"][1]["states"])
+        self.assertEqual((float(snap["features"].mean()), float(snap["states"].mean())), (5.0, 1.0))
+        self.assertEqual((snap["view_map"].tolist(), snap["embodiment_ids"].tolist()), ([[0, 2]], [[3]]))
+        state.features += 1  # the snapshot is a copy
+        self.assertEqual(float(snap["features"].mean()), 5.0)
+        state.cache = None  # a decision without warm-up: the state is just its features
+        self.assertEqual(ctx.snapshot(state)["warmup"], [])
+
+    def test_planner_cem_trace(self):
+        """`trace` collects every iteration's candidates and their per-step, per-view rewards, and changes nothing."""
+        import torch
+        from experiments import planner_cem
+        model, state, goal, objective = _mock_world_model()
+        kw = dict(rollout=2, cem_steps=3, samples=8, num_batches=2, cutoff=4, maxnorm=0.1, robot_init_std=0.1,
+                  momentum_std=0.3, objective=objective, device="cpu", total_steps=10,
+                  proposal_distribution="gaussian", final_selection="best", stage_cost_weight=0.5)
+        np.random.seed(5)
+        ref = planner_cem.cem(model, state, goal, **kw)
+        np.random.seed(5)
+        trace = []
+        out = planner_cem.cem(model, state, goal, trace=trace, **kw)
+        for a, b in zip(ref, out):
+            for x, y in zip(a, b):
+                self.assertTrue(torch.equal(x, y))
+        self.assertEqual([(tuple(t["plans"].shape), tuple(t["rewards"].shape)) for t in trace],
+                         [((16, 2, 7), (16, 2, 2))] * 3)
+        scorer = planner_cem.Scorer(model, state, goal, objective, 8, 1, "cpu", True, False, 0.5)
+        self.assertTrue(torch.equal(scorer(trace[1]["plans"]), trace[1]["rewards"]))
+        self.assertFalse(torch.equal(trace[0]["plans"], trace[1]["plans"]))
+
 
 def _mock_world_model():
     """A world model whose features [b, 1, V=2, 1, 1, 1] move by the summed action, with goal features 1."""
